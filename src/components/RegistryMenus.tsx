@@ -2,8 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Baseline, Eraser, PaintBucket } from 'lucide-react';
 import type { Align } from '../utils/registry';
 
-/* ---------------------------------------------------------- colour palette */
-
 const mix = (hex: string, amount: number) => {
   const channel = (start: number) => Math.round(parseInt(hex.slice(start, start + 2), 16) * (1 - amount) + 255 * amount);
   return `#${[1, 3, 5].map(i => channel(i).toString(16).padStart(2, '0')).join('')}`;
@@ -18,12 +16,10 @@ export const DEFAULT_FONT = '#c00000';
 interface PaletteProps {
   recent: readonly string[];
   current?: string;
-  /** What the first button says: "No fill" for fills, "Automatic" for font colours. */
   noneLabel?: string;
   onPick: (color: string | null) => void;
 }
 
-/** Excel's colours: theme colours with lighter tints, standard colours, recent colours and a custom picker. */
 export function ColourPalette({ recent, current, noneLabel = 'No fill', onPick }: PaletteProps) {
   const swatch = (color: string, label = color) => (
     <button
@@ -60,8 +56,6 @@ export function ColourPalette({ recent, current, noneLabel = 'No fill', onPick }
   );
 }
 
-/* ------------------------------------------------------------ menus */
-
 export type MenuKind = 'cell' | 'row' | 'column';
 
 export type MenuAction =
@@ -78,7 +72,6 @@ export interface MenuItem {
   action: MenuAction;
   disabled?: boolean;
   danger?: boolean;
-  /** Draws a divider above the item. */
   separated?: boolean;
 }
 
@@ -87,7 +80,6 @@ interface ListProps {
   onAction: (action: MenuAction) => void;
 }
 
-/** A plain list of commands, used by the toolbar drop-downs and the right-click menu. */
 export function ItemList({ items, onAction }: ListProps) {
   return (
     <>
@@ -124,7 +116,6 @@ export function ContextMenu({ x, y, recent, recentFonts, items, onAction, onClos
   const [at, setAt] = useState({ x, y });
   const [open, setOpen] = useState<'fill' | 'font' | null>(null);
 
-  // Keep the whole menu on screen.
   useLayoutEffect(() => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;

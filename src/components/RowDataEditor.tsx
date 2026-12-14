@@ -3,7 +3,8 @@ import { Bookmark, ClipboardPaste, Plus, Trash2 } from 'lucide-react';
 import { Button } from './ui/Button';
 import { PageControls, PAGE_SIZE } from './PageControls';
 import { DataEntry, cleanNumberInput } from '../utils/matcher';
-import { useNumberFormat } from '../utils/useSettings';
+import { useDatasetNames, useNumberFormat, useSettings } from '../utils/useSettings';
+import { MAX_DATASET_NAME } from '../utils/settings';
 
 type Target = 'row1' | 'row2';
 type Field = 'name' | 'contribution';
@@ -13,7 +14,6 @@ const cellInput =
 const formInput =
   'px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 dark:text-slate-200';
 
-/** Number field that shows commas when idle and the plain number while it is being edited. */
 function NumberCell({ value, onCommit }: { value: number; onCommit: (value: number) => void }) {
   const { plain } = useNumberFormat();
   const [draft, setDraft] = useState<string | null>(null);
@@ -97,6 +97,33 @@ const EntryRow = memo(function EntryRow({ entry, number, marked, onEdit, onDelet
   );
 });
 
+function DatasetTitle({ target, title }: { target: Target; title: string }) {
+  const { updateSettings } = useSettings();
+  const key = target === 'row1' ? 'nameA' : 'nameB';
+  const [draft, setDraft] = useState(title);
+  useEffect(() => setDraft(title), [title]);
+  const commit = () => {
+    const next = draft.trim();
+    if (next && next !== title) updateSettings({ [key]: next.slice(0, MAX_DATASET_NAME) });
+    else setDraft(title);
+  };
+  return (
+    <input
+      className="dataset-title"
+      value={draft}
+      maxLength={MAX_DATASET_NAME}
+      aria-label={`Rename ${title}`}
+      title="Click to rename this dataset"
+      onChange={event => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={event => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Escape') { setDraft(title); event.currentTarget.blur(); }
+      }}
+    />
+  );
+}
+
 interface DatasetPanelProps {
   title: string;
   target: Target;
@@ -118,7 +145,6 @@ function DatasetPanel({ title, target, entries, markedIds, onUpdate, onEditField
   const nameInput = useRef<HTMLInputElement>(null);
   const previousLength = useRef(entries.length);
 
-  // New entries are added at the end, so jump there to show them.
   useEffect(() => {
     if (entries.length > previousLength.current) setPage(Number.MAX_SAFE_INTEGER);
     previousLength.current = entries.length;
@@ -127,7 +153,6 @@ function DatasetPanel({ title, target, entries, markedIds, onUpdate, onEditField
   const markedCount = useMemo(() => entries.reduce((n, entry) => n + (markedIds.has(entry.id) ? 1 : 0), 0), [entries, markedIds]);
   const total = useMemo(() => entries.reduce((sum, entry) => sum + (entry.contribution || 0), 0), [entries]);
 
-  // Row numbers always follow the full list, also while only marked entries are shown.
   const rows = useMemo(() => {
     const numbered = entries.map((entry, index) => ({ entry, number: index + 1 }));
     return markedOnly ? numbered.filter(row => markedIds.has(row.entry.id)) : numbered;
@@ -158,7 +183,7 @@ function DatasetPanel({ title, target, entries, markedIds, onUpdate, onEditField
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col h-full overflow-hidden">
       <div className="p-4 bg-slate-50/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-        <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm">{title}</h3>
+        <DatasetTitle target={target} title={title} />
         <div className="flex items-center gap-2">
           {(markedCount > 0 || markedOnly) && (
             <Button
@@ -197,7 +222,7 @@ function DatasetPanel({ title, target, entries, markedIds, onUpdate, onEditField
             className="px-2.5 py-1 text-xs bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg font-medium flex items-center gap-1.5 transition-colors shadow-2xs"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
-            <span>Bulk Paste</span>
+            <span>Paste list</span>
           </Button>
           <span className="text-xs px-2 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono font-semibold rounded">
             {entries.length}
@@ -219,7 +244,7 @@ function DatasetPanel({ title, target, entries, markedIds, onUpdate, onEditField
           <div className="p-8 text-center text-slate-400">
             <p className="text-xs font-medium">{markedOnly ? 'No marked entries' : `No records in ${title}`}</p>
             {!markedOnly && (
-              <p className="text-[11px] text-slate-400 mt-1">Type an entry above or click Bulk Paste to import from Excel or a table.</p>
+              <p className="text-[11px] text-slate-400 mt-1">Type an entry above, or use Paste list to bring in a column from Excel.</p>
             )}
           </div>
         ) : (
@@ -264,10 +289,11 @@ interface RowDataEditorProps extends Omit<DatasetPanelProps, 'title' | 'target' 
 }
 
 export function RowDataEditor({ row1, row2, ...panel }: RowDataEditorProps) {
+  const names = useDatasetNames();
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <DatasetPanel title="Dataset A" target="row1" entries={row1} {...panel} />
-      <DatasetPanel title="Dataset B" target="row2" entries={row2} {...panel} />
+      <DatasetPanel title={names.a} target="row1" entries={row1} {...panel} />
+      <DatasetPanel title={names.b} target="row2" entries={row2} {...panel} />
     </div>
   );
 }

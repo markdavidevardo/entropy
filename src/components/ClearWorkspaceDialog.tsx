@@ -1,6 +1,7 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { useEscapeKey } from '../utils/useEscapeKey';
 import { Button } from './ui/Button';
+import { useDatasetNames } from '../utils/useSettings';
 
 interface ClearWorkspaceDialogProps {
   onCancel: () => void;
@@ -8,6 +9,7 @@ interface ClearWorkspaceDialogProps {
 }
 
 export function ClearWorkspaceDialog({ onCancel, onConfirm }: ClearWorkspaceDialogProps) {
+  const names = useDatasetNames();
   useEscapeKey(onCancel);
 
   return (
@@ -18,7 +20,7 @@ export function ClearWorkspaceDialog({ onCancel, onConfirm }: ClearWorkspaceDial
             <div className="w-7 h-7 rounded-lg bg-red-600/40 border border-red-400/40 flex items-center justify-center text-red-300">
               <AlertTriangle className="w-3.5 h-3.5" />
             </div>
-            <h3 className="font-bold text-sm">Clear Workspace Data?</h3>
+            <h3 className="font-bold text-sm">Clear this workspace?</h3>
           </div>
           <Button onClick={onCancel} className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors" aria-label="Cancel">
             <X className="w-4 h-4" />
@@ -26,7 +28,7 @@ export function ClearWorkspaceDialog({ onCancel, onConfirm }: ClearWorkspaceDial
         </div>
         <div className="p-5 space-y-4 text-xs text-slate-700 dark:text-slate-300">
           <p className="leading-relaxed">
-            Clear all entries in <strong>Dataset A</strong> and <strong>Dataset B</strong>?
+            Clear all entries in <strong>{names.a}</strong> and <strong>{names.b}</strong>?
           </p>
           <p className="text-slate-500 dark:text-slate-400 text-[11px] bg-slate-50 dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
             Saved sessions in <strong>History</strong> are kept, and you can bring the entries back with Undo.

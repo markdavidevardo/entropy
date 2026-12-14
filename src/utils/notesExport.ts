@@ -1,14 +1,13 @@
 import { downloadBlob, fileSafe } from './download.ts';
 import { noteTitle, type Note } from './notes.ts';
+import { escapeHtml, printHtml } from './print.ts';
 import { wrapText } from './wrapText.ts';
 
-const formatDate = (time: number) => new Date(time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const stamp = () => new Date().toISOString().slice(0, 10);
 
-/** Plain text with every note under its name, separated by a line. */
 export function notesToText(notes: readonly Note[]): string {
   return notes
-    .map(note => `${noteTitle(note)}\n${formatDate(note.updatedAt)}\n\n${note.body.trim()}`)
+    .map(note => [note.title.trim(), note.body.trim()].filter(Boolean).join('\n\n'))
     .join(`\n\n${'-'.repeat(40)}\n\n`) + '\n';
 }
 
@@ -46,15 +45,15 @@ export async function exportNotesPdf(notes: readonly Note[]) {
       doc.addPage();
       y = margin;
     }
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(24, 33, 47);
-    write(noteTitle(note), 16, 21);
+    if (note.title.trim()) {
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(24, 33, 47);
+      write(note.title.trim(), 16, 21);
+      y += 6;
+    }
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 116, 139);
-    y += 2;
-    write(formatDate(note.updatedAt), 9, 18);
     doc.setTextColor(30, 41, 59);
-    write(note.body.trim() || '(No text)', 11, 16);
+    write(note.body.trim() || ' ', 11, 16);
   });
 
   const pages = doc.getNumberOfPages();
@@ -64,5 +63,12 @@ export async function exportNotesPdf(notes: readonly Note[]) {
     doc.setTextColor(148, 163, 184);
     doc.text(`Page ${page} of ${pages}`, width / 2, height - 24, { align: 'center' });
   }
-  doc.save(`${exportName(notes)}.pdf`);
+  downloadBlob(`${exportName(notes)}.pdf`, doc.output('blob'));
+}
+
+export function printNotes(notes: readonly Note[]) {
+  const body = notes
+    .map(note => `<section class="note">${note.title.trim() ? `<h2>${escapeHtml(note.title.trim())}</h2>` : ''}<p>${escapeHtml(note.body.trim())}</p></section>`)
+    .join('');
+  printHtml(notes.length === 1 ? noteTitle(notes[0]) : 'Notes', body);
 }

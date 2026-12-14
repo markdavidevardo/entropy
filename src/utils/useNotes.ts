@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NOTES_KEY, loadNotes } from './notes';
 
-/** The saved notes, written to storage whenever they change. */
 export function useNotes() {
   const [notes, setNotes] = useState(loadNotes);
 

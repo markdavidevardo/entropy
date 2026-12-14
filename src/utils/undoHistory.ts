@@ -4,9 +4,7 @@ export interface WorkspaceSnapshot {
   row1: DataEntry[];
   row2: DataEntry[];
   rejectedPairs: string[];
-  /** Dataset A id -> Dataset B id links the user made by hand. */
   manualPairs?: Record<string, string>;
-  /** Ids of the entries the user marked. */
   markedIds?: string[];
 }
 
@@ -14,7 +12,6 @@ export interface UndoEntry {
   label: string;
   snapshot: WorkspaceSnapshot;
   at: number;
-  /** Groups rapid edits of the same cell; defaults to the label. */
   key?: string;
 }
 

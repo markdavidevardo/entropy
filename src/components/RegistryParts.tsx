@@ -4,10 +4,7 @@ import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Copy, Pencil, Plus, Tr
 import { cellKey, readableOn, type RegistrySheet } from '../utils/registry';
 import { useEscapeKey } from '../utils/useEscapeKey';
 
-/* ------------------------------------------------------------ sheet tabs */
-
 interface SheetTabsProps {
-  /** Sheets that are not archived, in tab order. */
   sheets: readonly RegistrySheet[];
   activeId: string;
   onSelect: (id: string) => void;
@@ -40,7 +37,6 @@ export function SheetTabs({ sheets, activeId, onSelect, onAdd, onRename, onDelet
   }, [renaming]);
   useEffect(() => setConfirming(null), [activeId]);
 
-  // With many sheets the strip scrolls, so keep the open one in view.
   useEffect(() => {
     strip.current?.querySelector('.reg-sheet-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeId, sheets.length]);
@@ -64,7 +60,6 @@ export function SheetTabs({ sheets, activeId, onSelect, onAdd, onRename, onDelet
     };
   }, [menu]);
 
-  // Keep the menu on screen (it opens above the bar when there is no room below).
   useLayoutEffect(() => {
     const rect = menuBox.current?.getBoundingClientRect();
     if (!menu || !rect) return;
@@ -191,15 +186,12 @@ export function SheetTabs({ sheets, activeId, onSelect, onAdd, onRename, onDelet
   );
 }
 
-/* ------------------------------------------------------- archived sheets */
-
 interface ArchivedSheetsProps {
   archived: readonly RegistrySheet[];
   onRestore: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-/** Toolbar button that opens the archive: a list of archived sheets with a preview of each. */
 export function ArchivedSheets({ archived, onRestore, onDelete }: ArchivedSheetsProps) {
   const [open, setOpen] = useState(false);
   return (
@@ -327,8 +319,6 @@ function ArchiveDialog({ archived, onClose, onRestore, onDelete }: ArchivedSheet
     document.body,
   );
 }
-
-/* -------------------------------------------------------------- find bar */
 
 interface FindBarProps {
   text: string;

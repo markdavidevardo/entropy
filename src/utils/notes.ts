@@ -7,7 +7,6 @@ export interface Note {
   updatedAt: number;
 }
 
-/** Keeps the usable notes from stored data or a backup file. */
 export function parseNotes(value: unknown): Note[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -23,12 +22,10 @@ export function loadNotes(): Note[] {
   }
 }
 
-/** The title, or the first line of the note when it has none. */
 export function noteTitle(note: Pick<Note, 'title' | 'body'>): string {
   return note.title.trim() || note.body.trim().split('\n')[0].slice(0, 60) || 'Untitled note';
 }
 
-/** Matching notes, newest first. */
 export function searchNotes(notes: readonly Note[], query: string): Note[] {
   const q = query.trim().toLowerCase();
   return notes

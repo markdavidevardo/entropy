@@ -1,12 +1,33 @@
 # Changelog
 
+## 3.0.0
+### Changed
+- **The app is now called Entropy.** New name in the window, installer, shortcuts, Windows Apps list, backup file names (`Entropy_Backup_*.json`) and the files you build (`Entropy-Setup.exe`, `Entropy-Portable.exe`). Your saved data is kept: Entropy opens the data of Hopia and the older versions.
+- **New logo:** a modern, blue and black E with a displaced middle bar, no rounded square. The inside of the app stays black.
+- **Data Differentiator is now Compare,** with a new icon that matches the other tools.
+- **Exports go straight to the content.** No app name, no "Generated" line and no date stamp in any PDF, CSV or text export (Compare, Registry, Notes). A title appears only when you typed one for that file: the comparison name, the note name. The Registry PDF no longer has a title block.
+- **Save As shows the real file name** (for example `Comparison.pdf`, or your sheet or note name) instead of `blob:file...` and random characters. The desktop app now opens the Windows Save window itself with the name filled in.
+- **Notes toolbar.** PDF, TXT and Print moved next to Undo and Redo and now work on the selected notes, or on the open note when nothing is selected. The list header only has Select all and Delete, so the trash icon no longer slides away with big selections such as 999+.
+- Simpler wording across the app: Dashboard is now Results, "Values Changed" is Changed, "Dataset A Only" is Only in A, "Identical" is Same, Edit Record is Edit entry, Backup & Restore is Backup, and clearer hints and dialog titles.
+- Code cleanup: unused comments removed and the print and save code shared across the tools.
+
+### Fixed
+- The window could stay blank on some PCs. Old graphics and code caches are cleared once per version, the app shows an error message instead of an empty window if something fails, and writes problems to `entropy-log.txt` in its data folder.
+
+### Added
+- **No marks filter (Compare).** The filter next to Marked now has "No marks", which shows only rows without a mark.
+- **Display size (Compare).** − / % / + in the top bar makes the Results, Data Editor and Export pages smaller (70%) or bigger (150%). Click the percentage to go back to 100%. The size is remembered.
+- **Display size (Notes).** − / % / + in the note toolbar scales the note list and the text (80% to 175%). The size is remembered.
+- **Rename Dataset A and Dataset B.** Click the dataset name at the top of its panel in Data Editor and type a new one (for example Before and After), or change both in Settings > Display > Compare · Dataset names. The names are used in Results, filters, status labels, History, the Edit window, and in every export (PDF, CSV and Print). They are saved with your settings and your backups.
+- **Print.** A Print button in Compare Export, in the Registry toolbar (next to CSV and PDF) and in Notes. It opens the Windows print window with your default printer. The Registry prints with its colours, text colours and alignment.
+
 ## 2.0.2
 ### Added
 - **Duplicate sheet (Registry).** Right-click a sheet tab and choose Duplicate sheet. The copy, with all its contents, colours, alignment and sizes, is placed right after the original and opened. It is named like Excel does, for example Sheet 1 (2). Ctrl+Z removes it.
 - **Font colour (Registry).** A Font button next to Fill changes the text colour of the selected cells, row or column. Click the button to reuse the last colour, or the arrow for the full palette (theme, standard, recent and any custom colour). Automatic goes back to the normal colour. Also in the right-click menu. Font colours are saved, copied with Duplicate sheet, shown in the archive preview and used in the PDF export.
 
 ### Changed
-- The selection text in the bottom bar is gone. The bar now shows only short confirmations, the number of rows and columns, and zoom.
+- The selection text in the bottom bar (for example "PAID · COMPANY NAME, row 67") is gone. The bar now shows only short confirmations, the number of rows and columns, and zoom.
 
 ## 2.0.1
 ### Added

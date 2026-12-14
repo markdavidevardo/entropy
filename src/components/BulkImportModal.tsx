@@ -3,7 +3,7 @@ import { Check, ClipboardPaste, X } from 'lucide-react';
 import { Button } from './ui/Button';
 import { DataEntry, parsePastedRecords } from '../utils/matcher';
 import { useEscapeKey } from '../utils/useEscapeKey';
-import { useNumberFormat } from '../utils/useSettings';
+import { useDatasetNames, useNumberFormat } from '../utils/useSettings';
 
 interface BulkImportModalProps {
   isOpen: boolean;
@@ -14,12 +14,12 @@ interface BulkImportModalProps {
 
 export function BulkImportModal({ isOpen, onClose, targetGroup, onImport }: BulkImportModalProps) {
   const { value: formatValue } = useNumberFormat();
+  const names = useDatasetNames();
   useEscapeKey(onClose, isOpen);
   const [rawText, setRawText] = useState('');
   const [importMode, setImportMode] = useState<'append' | 'replace'>('replace');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  // Rows added by the last Ctrl+V flash green.
   const [flashFrom, setFlashFrom] = useState<number | null>(null);
   const [flashKey, setFlashKey] = useState(0);
 
@@ -36,9 +36,7 @@ export function BulkImportModal({ isOpen, onClose, targetGroup, onImport }: Bulk
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const before = parsed.length;
-    // Counted from the clipboard, so pasting the same rows twice still gives feedback.
     const clipCount = parsePastedRecords(e.clipboardData.getData('text')).length;
-    // The textarea only has the new text on the next tick.
     setTimeout(() => {
       const ta = textareaRef.current;
       if (!ta) return;
@@ -62,7 +60,7 @@ export function BulkImportModal({ isOpen, onClose, targetGroup, onImport }: Bulk
     }
   };
 
-  const groupLabel = targetGroup === 'row1' ? 'Dataset A' : 'Dataset B';
+  const groupLabel = targetGroup === 'row1' ? names.a : names.b;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
@@ -71,7 +69,7 @@ export function BulkImportModal({ isOpen, onClose, targetGroup, onImport }: Bulk
           <div className="flex items-center gap-2">
             <ClipboardPaste className="w-5 h-5" />
             <div>
-              <h3 className="font-bold text-sm">Bulk Paste & Import into {groupLabel}</h3>
+              <h3 className="font-bold text-sm">Paste into {groupLabel}</h3>
               <p className="text-xs text-slate-300">
                 Paste rows from Excel or a CSV file: a name and a value on each line
               </p>

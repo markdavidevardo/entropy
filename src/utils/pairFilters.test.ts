@@ -45,3 +45,12 @@ describe('marks', () => {
     assert.deepEqual(pruneMarks(['a', 'gone'], [entry('a', 1)], []), ['a']);
   });
 });
+
+describe('No marks filter', () => {
+  it('is the exact opposite of isPairMarked', () => {
+    const marked = new Set(['a']);
+    assert.equal(isPairMarked(pair(entry('a', 1)), marked), true);
+    assert.equal(isPairMarked(pair(entry('b', 1)), marked), false);
+    assert.equal(isPairMarked(pair(entry('b', 1), entry('a', 1)), marked), true);
+  });
+});

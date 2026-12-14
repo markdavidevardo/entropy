@@ -13,12 +13,9 @@ export interface AppBackupData {
   row1: DataEntry[];
   row2: DataEntry[];
   rejectedPairs: string[];
-  /** Dataset A id -> Dataset B id links made by hand. */
   manualPairs: Record<string, string>;
   markedIds: string[];
-  /** Missing in backups made before notes existed. */
   notes?: Note[];
-  /** Missing in backups made before the Registry existed. */
   registry?: RegistryData;
   entryLabel: string;
   historyList: HistorySession[];
@@ -65,7 +62,6 @@ const toStringMap = (value: unknown): Record<string, string> =>
     ? Object.fromEntries(Object.entries(value).filter((pair): pair is [string, string] => typeof pair[1] === 'string'))
     : {};
 
-/** Throws with a readable message when the file is not a usable backup. */
 export function parseBackup(text: string): AppBackupData {
   let parsed: unknown;
   try {
@@ -74,11 +70,11 @@ export function parseBackup(text: string): AppBackupData {
     throw new Error('This file is not valid JSON.');
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('This file is not a Hopia backup.');
+    throw new Error('This file is not an Entropy backup.');
   }
   const data = parsed as Record<string, unknown>;
   if (!('row1' in data) && !('row2' in data) && !('historyList' in data)) {
-    throw new Error('This file is not a Hopia backup.');
+    throw new Error('This file is not an Entropy backup.');
   }
   const theme = THEMES.includes(data.theme as AppTheme) ? (data.theme as AppTheme) : undefined;
   return {

@@ -7,34 +7,31 @@ import { Button } from './ui/Button';
 import { PageControls, PAGE_SIZE } from './PageControls';
 import { DiffStatus, MatchedPair, compareNames, normalizeName, pairDifference } from '../utils/matcher';
 import { isPairMarked, isZeroValuePair } from '../utils/pairFilters';
-import { useNumberFormat, useSettings } from '../utils/useSettings';
+import { useDatasetNames, useNumberFormat, useSettings } from '../utils/useSettings';
+import { statusLabel } from '../utils/statusLabels';
 
 type SortOption = 'default' | 'asc' | 'desc';
 
-const STATUS_STYLE: Record<DiffStatus, { label: string; Icon: LucideIcon; row: string; badge: string; amount: string }> = {
+const STATUS_STYLE: Record<DiffStatus, { Icon: LucideIcon; row: string; badge: string; amount: string }> = {
   IDENTICAL: {
-    label: 'Unchanged',
     Icon: CheckCircle2,
     row: '',
     badge: 'bg-emerald-100/70 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800',
     amount: 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50',
   },
   VALUES_CHANGED: {
-    label: 'Values Changed',
     Icon: ArrowRightLeft,
     row: 'bg-blue-50/25 dark:bg-blue-950/25',
     badge: 'bg-blue-100/70 dark:bg-blue-900/70 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800',
     amount: 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50',
   },
   DATASET_A_ONLY: {
-    label: 'Dataset A Only',
     Icon: UserMinus,
     row: 'bg-amber-50/20 dark:bg-amber-950/15',
     badge: 'bg-amber-100/70 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800',
     amount: 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50',
   },
   DATASET_B_ONLY: {
-    label: 'Dataset B Only',
     Icon: UserPlus,
     row: 'bg-purple-50/15 dark:bg-purple-950/15',
     badge: 'bg-purple-100/70 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-800',
@@ -78,6 +75,7 @@ const EntryCell = memo(function EntryCell({ record, empty }: { record: MatchedPa
 
 const DiffRow = memo(function DiffRow({ pair, number, marked, onEditPair, onDeletePair, onUnmatchPair, onManualMatch, onToggleMark }: DiffRowProps) {
   const { value } = useNumberFormat();
+  const names = useDatasetNames();
   const { row1Record: a, row2Record: b } = pair;
   const style = STATUS_STYLE[pair.status];
   const difference = pairDifference(pair);
@@ -101,8 +99,8 @@ const DiffRow = memo(function DiffRow({ pair, number, marked, onEditPair, onDele
         </Button>
       </td>
 
-      <td className="py-3 px-3"><EntryCell record={a} empty="— No Dataset A record —" /></td>
-      <td className="py-3 px-3"><EntryCell record={b} empty="— Missing in Dataset B —" /></td>
+      <td className="py-3 px-3"><EntryCell record={a} empty={`— Missing in ${names.a} —`} /></td>
+      <td className="py-3 px-3"><EntryCell record={b} empty={`— Missing in ${names.b} —`} /></td>
 
       <td className="py-3 px-3">
         {a && b ? (
@@ -144,7 +142,7 @@ const DiffRow = memo(function DiffRow({ pair, number, marked, onEditPair, onDele
       <td className="py-3 px-3 text-center">
         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border ${style.badge}`}>
           <style.Icon className="w-3 h-3" />
-          {style.label}
+          {statusLabel(pair.status, names)}
         </span>
       </td>
 
@@ -154,7 +152,7 @@ const DiffRow = memo(function DiffRow({ pair, number, marked, onEditPair, onDele
             <Button
               onClick={() => onUnmatchPair(pair)}
               className="not-match-button inline-flex items-center justify-center p-1.5 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 rounded-md transition-all active:scale-95 shadow-2xs"
-              title="Not a match: split into separate Dataset A and Dataset B entries"
+              title={`Not a match: split into separate ${names.a} and ${names.b} entries`}
               aria-label="Not a match"
             >
               <Unlink className="w-3.5 h-3.5 shrink-0" />
@@ -163,7 +161,7 @@ const DiffRow = memo(function DiffRow({ pair, number, marked, onEditPair, onDele
             <Button
               onClick={() => onManualMatch(pair)}
               className={`match-with-button inline-flex items-center justify-center ${iconButtonClass}`}
-              title={`Match this entry with an entry from ${a ? 'Dataset B' : 'Dataset A'}`}
+              title={`Match this entry with an entry from ${a ? names.b : names.a}`}
               aria-label="Match with another entry"
             >
               <Link2 className="w-4 h-4 shrink-0" />
@@ -195,6 +193,7 @@ interface DiffTableProps extends RowActions {
 }
 
 export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onClearMarks, ...actions }: DiffTableProps) {
+  const names = useDatasetNames();
   const { settings, updateSettings } = useSettings();
   const hideZero = settings.hideZeroEntries;
   const [searchTerm, setSearchTerm] = useState('');
@@ -207,15 +206,17 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
 
   const counts = useMemo(() => {
     let marked = 0;
+    let unmarked = 0;
     let zero = 0;
     let shown = 0;
     for (const pair of pairs) {
       const isZero = isZeroValuePair(pair);
       if (isPairMarked(pair, markedIds)) marked++;
+      else unmarked++;
       if (isZero) zero++;
       if (!(hideZero && isZero)) shown++;
     }
-    return { marked, zero, shown };
+    return { marked, unmarked, zero, shown };
   }, [pairs, markedIds, hideZero]);
 
   const { rows, hiddenZero } = useMemo(() => {
@@ -223,6 +224,7 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
     let hiddenZero = 0;
     for (const pair of pairs) {
       if (activeFilter === 'MARKED' ? !isPairMarked(pair, markedIds)
+        : activeFilter === 'UNMARKED' ? isPairMarked(pair, markedIds)
         : activeFilter === 'ZERO' ? !isZeroValuePair(pair)
         : activeFilter !== 'ALL' && pair.status !== activeFilter) continue;
       if (search) {
@@ -238,7 +240,6 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
     if (sortOption !== 'default') {
       const direction = sortOption === 'asc' ? 1 : -1;
       const nameOf = (pair: MatchedPair) => (pair.row1Record?.name || pair.row2Record?.name || '').trim();
-      // Empty names always go last, whichever way the list is sorted.
       rows.sort((x, y) => {
         const a = nameOf(x), b = nameOf(y);
         return !a || !b ? (a ? -1 : b ? 1 : 0) : direction * compareNames(a, b);
@@ -260,6 +261,9 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
   const emptyMessage = (() => {
     if (activeFilter === 'MARKED' && counts.marked === 0) {
       return { title: 'No marked rows yet', hint: 'Click the bookmark next to a row number to mark it.' };
+    }
+    if (activeFilter === 'UNMARKED' && counts.unmarked === 0) {
+      return { title: 'Every row is marked', hint: 'There are no rows without a mark.' };
     }
     if (activeFilter === 'ZERO' && counts.zero === 0) {
       return { title: 'No zero-value entries', hint: 'Every entry has a value.' };
@@ -302,11 +306,12 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
             <select value={activeFilter} onChange={e => onFilterChange(e.target.value)} aria-label="Filter entries by status" className={controlClass}>
               <option value="ALL">All Entries ({counts.shown})</option>
               <option value="MARKED">Marked ({counts.marked})</option>
+              <option value="UNMARKED">No marks ({counts.unmarked})</option>
               <option value="ZERO">Zero Values ({counts.zero})</option>
-              <option value="IDENTICAL">Identical Records</option>
-              <option value="VALUES_CHANGED">Values Changed</option>
-              <option value="DATASET_A_ONLY">Dataset A Only</option>
-              <option value="DATASET_B_ONLY">Dataset B Only</option>
+              <option value="IDENTICAL">Same</option>
+              <option value="VALUES_CHANGED">Changed</option>
+              <option value="DATASET_A_ONLY">{statusLabel('DATASET_A_ONLY', names)}</option>
+              <option value="DATASET_B_ONLY">{statusLabel('DATASET_B_ONLY', names)}</option>
             </select>
           </div>
 
@@ -345,8 +350,8 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-2xs">
             <tr className="text-slate-600 dark:text-slate-300 font-semibold uppercase tracking-wider text-[11px]">
               <th className="py-2.5 px-3 w-16 text-center" title="Row number. Click the bookmark on a row to mark it.">#</th>
-              <th className="py-2.5 px-3 min-w-[210px]">Dataset A</th>
-              <th className="py-2.5 px-3 min-w-[210px]">Dataset B</th>
+              <th className="py-2.5 px-3 min-w-[210px]">{names.a}</th>
+              <th className="py-2.5 px-3 min-w-[210px]">{names.b}</th>
               <th className="py-2.5 px-3 min-w-[140px]">Name match</th>
               <th className="py-2.5 px-3 min-w-[150px] text-right">Difference</th>
               <th className="py-2.5 px-3 min-w-[140px] text-center">Status</th>

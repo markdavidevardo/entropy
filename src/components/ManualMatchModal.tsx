@@ -7,7 +7,6 @@ import { useNumberFormat } from '../utils/useSettings';
 
 interface ManualMatchModalProps {
   pair: MatchedPair | null;
-  /** Unmatched entries from the opposite dataset. */
   candidates: DataEntry[];
   onClose: () => void;
   onMatch: (source: MatchedPair, target: DataEntry) => void;

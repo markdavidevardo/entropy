@@ -1,4 +1,5 @@
 import { downloadBlob, fileSafe } from './download.ts';
+import { escapeHtml, printHtml } from './print.ts';
 import { cellKey, readableOn, sheetToCsv, type RegistrySheet } from './registry.ts';
 
 const stamp = () => new Date().toISOString().slice(0, 10);
@@ -11,28 +12,18 @@ export function exportRegistryCsv(sheet: RegistrySheet) {
 
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
-/** A landscape PDF of the sheet with every cell in its tag colour, ready to print. */
 export async function exportRegistryPdf(sheet: RegistrySheet) {
   const [{ default: JsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new JsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 28;
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(20, 20, 20);
-  doc.text(sheet.name, margin, 36);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(110, 110, 110);
-  doc.text(`Hopia Registry  |  ${new Date().toLocaleDateString([], { dateStyle: 'long' })}`, margin, 50);
-
   const total = sheet.columns.reduce((sum, column) => sum + column.width, 0);
   const available = pageWidth - margin * 2;
   // Never shrink below 60%: a very wide sheet continues on further pages, with the first column repeated.
   const scale = Math.max(0.6, Math.min(1, available / total));
   autoTable(doc, {
-    startY: 62,
+    startY: margin,
     margin: { left: margin, right: margin, bottom: 28 },
     head: [sheet.columns.map(column => column.title)],
     body: sheet.rows.map(row => sheet.columns.map(column => sheet.cells[cellKey(row.id, column.id)] ?? '')),
@@ -61,5 +52,23 @@ export async function exportRegistryPdf(sheet: RegistrySheet) {
       doc.text(`Page ${data.pageNumber}`, pageWidth / 2, doc.internal.pageSize.getHeight() - 14, { align: 'center' });
     },
   });
-  doc.save(`${baseName(sheet)}.pdf`);
+  downloadBlob(`${baseName(sheet)}.pdf`, doc.output('blob'));
+}
+
+export function printRegistry(sheet: RegistrySheet) {
+  const head = sheet.columns.map(column => `<th style="width:${column.width}px">${escapeHtml(column.title)}</th>`).join('');
+  const rows = sheet.rows.map(row => {
+    const cells = sheet.columns.map((column, index) => {
+      const key = cellKey(row.id, column.id);
+      const fill = sheet.fills[key];
+      const styles = [
+        `text-align:${sheet.aligns[key] ?? (index === 0 ? 'left' : 'center')}`,
+        fill ? `background:${fill};color:${readableOn(fill)}` : '',
+        sheet.fonts[key] ? `color:${sheet.fonts[key]}` : '',
+      ].filter(Boolean).join(';');
+      return `<td style="${styles}">${escapeHtml(sheet.cells[key] ?? '')}</td>`;
+    }).join('');
+    return `<tr>${cells}</tr>`;
+  }).join('');
+  printHtml(sheet.name, `<table style="table-layout:fixed"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, '@page { size: landscape; } body { padding: 8mm; }');
 }

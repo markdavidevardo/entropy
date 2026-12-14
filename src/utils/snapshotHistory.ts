@@ -1,4 +1,3 @@
-/** Undo and redo for any value kept as whole snapshots. Quick repeats of one action become one step. */
 export interface HistoryEntry<T> {
   label: string;
   snapshot: T;
@@ -16,7 +15,6 @@ const MERGE_WINDOW_MS = 1200;
 
 export const emptyHistory = <T>(): SnapshotHistory<T> => ({ past: [], future: [] });
 
-/** Call with the value from before the change. */
 export function recordSnapshot<T>(
   history: SnapshotHistory<T>,
   before: T,

@@ -1,4 +1,3 @@
-/** Start positions of every non-overlapping match of `query` in `text`. */
 export function findAll(text: string, query: string, matchCase: boolean): number[] {
   if (!query) return [];
   const haystack = matchCase ? text : text.toLowerCase();

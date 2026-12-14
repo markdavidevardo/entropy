@@ -6,7 +6,6 @@ export interface ToastMessage {
   id: number;
   kind: 'action' | 'undo' | 'redo' | 'info';
   text: string;
-  // Steps still available in the same direction after an undo/redo.
   remaining?: number;
 }
 

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Hopia - Build
+title Entropy - Build
 cd /d "%~dp0"
 
 where node >nul 2>nul
@@ -45,8 +45,8 @@ if errorlevel 1 goto fail
 echo.
 echo ==========================================================
 echo  DONE
-echo  Setup:    release\Hopia-Setup.exe
-echo  Portable: release\Hopia-Portable.exe
+echo  Setup:    release\Entropy-Setup.exe
+echo  Portable: release\Entropy-Portable.exe
 echo ==========================================================
 start "" "%~dp0release"
 pause

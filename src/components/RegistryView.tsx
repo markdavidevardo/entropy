@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Baseline, ChevronDown, FileSpreadsheet, FileText, Minus, PaintBucket, Plus, Redo2, Ruler, Search, SquarePlus, Table2, Trash2, Undo2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Baseline, ChevronDown, FileSpreadsheet, FileText, Minus, PaintBucket, Plus, Printer, Redo2, Ruler, Search, SquarePlus, Table2, Trash2, Undo2 } from 'lucide-react';
 import { Button } from './ui/Button';
 import { ArchivedSheets, FindBar, SheetTabs } from './RegistryParts';
 import { ColourPalette, ContextMenu, DEFAULT_FILL, DEFAULT_FONT, ItemList, type MenuAction, type MenuItem, type MenuKind } from './RegistryMenus';
@@ -9,12 +9,9 @@ import {
   type Align, type CellEdit, type RegistryData, type RegistrySheet,
 } from '../utils/registry';
 import { emptyHistory, recordSnapshot, redoSnapshot, undoSnapshot, type SnapshotHistory } from '../utils/snapshotHistory';
-import { exportRegistryCsv, exportRegistryPdf } from '../utils/registryExport';
-
-/* ------------------------------------------------------------- selection */
+import { exportRegistryCsv, exportRegistryPdf, printRegistry } from '../utils/registryExport';
 
 interface Selection {
-  /** Where the selection started (the active cell) and where it ends. */
   ar: number;
   ac: number;
   fr: number;
@@ -45,20 +42,16 @@ const writeStored = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* A full or blocked store only means the choice is not remembered. */
   }
 };
 
 let measureContext: CanvasRenderingContext2D | null | undefined;
-/** The width the text needs, for Excel's "fit the column to its contents". */
 const textWidth = (value: string, bold = false) => {
   if (measureContext === undefined) measureContext = document.createElement('canvas').getContext('2d');
   if (!measureContext) return value.length * 7;
   measureContext.font = `${bold ? 600 : 400} 13px ${getComputedStyle(document.body).fontFamily}`;
   return Math.max(...value.split('\n').map(line => measureContext!.measureText(line).width));
 };
-
-/* ------------------------------------------------------------------ cell */
 
 interface CellProps {
   r: number;
@@ -130,10 +123,7 @@ const Cell = memo(function Cell({ r, c, text, height, bg, ink, align, inRange, f
   );
 });
 
-/* ------------------------------------------------------------------ view */
-
 interface RegistryViewProps {
-  /** True while the Registry is showing, so its shortcuts only work here. */
   active: boolean;
   data: RegistryData;
   onChange: (data: RegistryData) => void;
@@ -198,8 +188,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     statusTimer.current = window.setTimeout(() => setStatus(''), 3500);
   }, []);
 
-  /* ----------------------------------------------------- changing the data */
-
   const commit = useCallback((next: RegistryData, label: string, key?: string) => {
     const before = latest.current;
     if (next === before) return;
@@ -247,7 +235,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     flash(`Redone: ${step.label}`);
   }, [history, onChange, flash]);
 
-  // Keep the selection inside the sheet after rows or columns disappear, or when undo swaps the data.
   useEffect(() => {
     setSel(current => {
       if (!current) return current;
@@ -256,8 +243,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
       return next.ar === current.ar && next.fr === current.fr && next.ac === current.ac && next.fc === current.fc ? current : next;
     });
   }, [lastRow, lastColumn]);
-
-  /* ------------------------------------------------------------- editing */
 
   useEffect(() => {
     editingRef.current = editing;
@@ -294,8 +279,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     if (commitSheet(s => setCells(s, edits), 'Cleared cells')) flash(`Cleared ${edits.length} ${edits.length === 1 ? 'cell' : 'cells'}`);
   };
 
-  /** Like Excel's Fill Colour: colours every selected cell, so a selected row or column is coloured end to end. */
-  /** Like Excel's alignment buttons: sets the alignment of every selected cell. Pressing the active one goes back to the default. */
   const applyAlign = (align: Align | null) => {
     if (!range) return;
     setOpenMenu(null);
@@ -336,7 +319,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     focusGrid();
   };
 
-  /** Inserts as many rows as are selected, above or below them, like Excel. */
   const insertRowsAt = (where: 'above' | 'below') => {
     if (!range) return;
     const count = rowsInSelection;
@@ -414,8 +396,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     if (action.type !== 'fill') focusGrid();
   };
 
-  /* ---------------------------------------------------------------- sheets */
-
   const addSheet = () => {
     const now = latest.current;
     let n = now.sheets.length + 1;
@@ -478,8 +458,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     setSel(cellSelection(0, 0));
   };
 
-  /* ---------------------------------------------------------------- find */
-
   const found = useMemo(
     () => (findOpen ? findCells(data, findText, matchCase, allSheets) : []),
     [findOpen, data, findText, matchCase, allSheets],
@@ -534,8 +512,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     focusGrid();
   };
 
-  /* ------------------------------------------------------------- shortcuts */
-
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -561,7 +537,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [active, undo, redo, openFind, flash]);
 
-  // Delete should also work when focus is somewhere else in the Registry (a toolbar button, after a menu closes).
   useEffect(() => {
     if (!active) return;
     const onDelete = (e: KeyboardEvent) => {
@@ -648,8 +623,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     if (done) flash(`Pasted ${pasted} ${pasted === 1 ? 'cell' : 'cells'}`);
   };
 
-  /* ---------------------------------------------------------------- mouse */
-
   const cellAt = (target: EventTarget | null) => {
     const el = (target as HTMLElement | null)?.closest<HTMLElement>('[data-r][data-c], [data-rowh], [data-colh], [data-corner]');
     if (!el) return null;
@@ -703,7 +676,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     return () => window.removeEventListener('mouseup', stop);
   }, []);
 
-  /** Right-click like Excel: the menu acts on the selection, or on what was clicked if it was outside it. */
   const onGridContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     const hit = cellAt(e.target);
@@ -735,7 +707,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     else if (hit?.kind === 'column') setHeaderEdit(sheet.columns[hit.c].id);
   };
 
-  /** Resizing one of several selected rows or columns resizes them all, like Excel. */
   const startResize = (e: React.PointerEvent<HTMLElement>, kind: Resize['kind'], index: number) => {
     e.preventDefault();
     e.stopPropagation();
@@ -767,7 +738,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     handle.addEventListener('pointercancel', up);
   };
 
-  /** Double-click a column edge to fit it to its contents; a row edge goes back to the standard height. */
   const fitSize = (kind: Resize['kind'], index: number) => {
     if (kind === 'row') {
       commitSheet(s => resizeRows(s, [s.rows[index].id], LIMITS.defaultHeight), 'Reset a row height');
@@ -779,7 +749,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     commitSheet(s => resizeColumns(s, [column.id], widest + 28), 'Fitted a column to its contents');
   };
 
-  /** Evens out sizes in one step, instead of dragging row after row: all rows or columns match the active one, or go back to standard. */
   const applySize = (what: 'rows' | 'columns' | 'fit' | 'default') => {
     if (!range) return;
     setOpenMenu(null);
@@ -820,7 +789,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     });
   }, []);
 
-  // Clicking anywhere else closes the open pop-ups.
   useEffect(() => {
     if (!openMenu) return;
     const away = (e: MouseEvent) => {
@@ -831,7 +799,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     return () => window.removeEventListener('mousedown', away);
   }, [openMenu]);
 
-  // Ctrl + mouse wheel zooms, as in Excel.
   useEffect(() => {
     const el = grid.current;
     if (!el) return;
@@ -844,13 +811,10 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     return () => el.removeEventListener('wheel', onWheel);
   }, [changeZoom]);
 
-  // Bring the active cell into view, keeping it clear of the frozen name column.
   useLayoutEffect(() => {
     if (!active || !sel || sel.mode !== 'cell' || editing) return;
     grid.current?.querySelector<HTMLElement>(`td[data-r="${sel.fr}"][data-c="${sel.fc}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [active, sel?.fr, sel?.fc, sel?.mode, sheet.id, editing]);
-
-  /* --------------------------------------------------------------- export */
 
   const runExport = async (kind: 'csv' | 'pdf') => {
     setExporting(true);
@@ -865,8 +829,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
       setExporting(false);
     }
   };
-
-  /* --------------------------------------------------------------- render */
 
   const widthOf = (column: RegistrySheet['columns'][number]) => (resize?.kind === 'column' && resize.ids.includes(column.id) ? resize.size : column.width);
   const heightOf = (row: RegistrySheet['rows'][number]) => (resize?.kind === 'row' && resize.ids.includes(row.id) ? resize.size : row.height);
@@ -883,7 +845,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     ? colors[cellKey(sheet.rows[range.r1].id, sheet.columns[range.c1].id)]
     : undefined;
 
-  // The count only shows for the kind of line that is selected (a selected row has no column count).
   const rowText = rowsInSelection > 1 && sel?.mode !== 'column' ? `${rowsInSelection} rows` : 'row';
   const columnText = columnsInSelection > 1 && sel?.mode !== 'row' ? `${columnsInSelection} columns` : 'column';
   const insertItems: MenuItem[] = [
@@ -903,7 +864,6 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
     { label: 'AutoFit column width', action: { type: 'size', what: 'fit' }, separated: true },
     { label: 'Reset to standard size', action: { type: 'size', what: 'default' } },
   ];
-  /** What the right-click menu offers depends on whether a cell, a row or a column was clicked. */
   const menuItems = (kind: MenuKind): MenuItem[] => [
     ...insertItems.filter(item => (kind === 'cell' ? true : kind === 'row' ? !item.label.includes('column') : !item.label.includes('row'))).map(item => ({ ...item, separated: false })),
     ...deleteItems.filter(item => item.action.type === 'delete' && item.action.what !== 'all' && (kind === 'cell' || (kind === 'row') === (item.action.what === 'rows'))).map((item, i) => ({ ...item, separated: i === 0 })),
@@ -995,6 +955,7 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
           <Button className={`text-action reg-small${findOpen ? ' on' : ''}`} onClick={() => (findOpen ? closeFind() : openFind())} title="Find (Ctrl+F)"><Search size={15} />Find</Button>
           <Button className="text-action reg-small" disabled={exporting} onClick={() => runExport('csv')} title="Download this sheet for Excel"><FileSpreadsheet size={15} />CSV</Button>
           <Button className="text-action reg-small" disabled={exporting} onClick={() => runExport('pdf')} title="Download this sheet as a PDF"><FileText size={15} />PDF</Button>
+          <Button className="text-action reg-small" onClick={() => printRegistry(sheet)} title="Print this sheet with your default printer"><Printer size={15} />Print</Button>
         </div>
       </div>
 

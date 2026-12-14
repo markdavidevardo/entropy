@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { REGISTRY_KEY, loadRegistry, type RegistryData } from './registry';
 
-/** The registry, saved shortly after every change and right away when the window closes. */
 export function useRegistry() {
   const [registry, setRegistry] = useState<RegistryData>(loadRegistry);
 

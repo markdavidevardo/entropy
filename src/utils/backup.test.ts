@@ -23,7 +23,7 @@ describe('parseBackup', () => {
     assert.equal(data.theme, 'dark');
     assert.deepEqual(data.markedIds, ['a1']);
     assert.deepEqual(data.manualPairs, { a1: 'b1' });
-    assert.deepEqual(data.settings, { hideZeroEntries: true, thousandsSeparator: true });
+    assert.deepEqual(data.settings, { hideZeroEntries: true, thousandsSeparator: true, nameA: 'Dataset A', nameB: 'Dataset B' });
   });
 
   it('leaves marks and settings empty for older backups', () => {
@@ -50,6 +50,6 @@ describe('parseBackup', () => {
 
   it('rejects files that are not backups', () => {
     assert.throws(() => parseBackup('not json'), /not valid JSON/);
-    assert.throws(() => parseBackup('{"foo":1}'), /not a Hopia backup/);
+    assert.throws(() => parseBackup('{"foo":1}'), /not an Entropy backup/);
   });
 });

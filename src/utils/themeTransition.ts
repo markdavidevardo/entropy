@@ -1,4 +1,3 @@
-// Light/dark switch: a circle grows from the point that was clicked and reveals the new theme.
 // Falls back to a short colour fade where the View Transitions API is missing.
 
 let lastPointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };

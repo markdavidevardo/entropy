@@ -5,6 +5,7 @@ import { Button } from './ui/Button';
 declare global {
   interface Window {
     electronAPI?: {
+      saveFile?: (name: string, data: ArrayBuffer) => Promise<boolean>;
       minimize: () => void;
       toggleMaximize: () => void;
       close: () => void;
@@ -26,7 +27,6 @@ interface WindowsTitleBarProps {
   onSave: () => void;
   canSave: boolean;
   saveSuccess: string | null;
-  /** The comparison tools do not apply to Notes, so they are hidden there. */
   hideTools?: boolean;
 }
 
@@ -40,8 +40,8 @@ export function WindowsTitleBar({
   return (
     <header className="window-bar title-drag">
       <div className="window-brand" title="Author: Mark David Evardo">
-        <img src="./favicon.svg" alt="" />
-        <span>Hopia</span>
+        <svg viewBox="0 0 512 512" role="img" aria-label="Entropy"><path fill="currentColor" d="M64 64H448V148H152V214H64Z M64 298H152V364H448V448H64Z" /><path fill="#2563eb" d="M216 214H448V298H216Z" /></svg>
+        <span>Entropy</span>
       </div>
 
       <div className="comparison-tools title-drag-zone">

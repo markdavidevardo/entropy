@@ -3,7 +3,8 @@ import { Button } from './ui/Button';
 import React, { useState } from 'react';
 import { HistorySession, deleteHistorySession, clearAllHistory } from '../utils/history';
 import { useEscapeKey } from '../utils/useEscapeKey';
-import { useNumberFormat } from '../utils/useSettings';
+import { useDatasetNames, useNumberFormat } from '../utils/useSettings';
+import { statusLabel } from '../utils/statusLabels';
 import {
   History,
   X,
@@ -33,6 +34,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   onRestoreSession,
 }) => {
   const { value: formatValue } = useNumberFormat();
+  const names = useDatasetNames();
   const [searchKeyword, setSearchKeyword] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [dateMode, setDateMode] = useState<DateMode>('all');
@@ -51,7 +53,6 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
     | null
   >(null);
 
-  // Escape closes a pending confirmation first, then the dialog itself.
   useEscapeKey(() => (confirmAction ? setConfirmAction(null) : onClose()), isOpen);
 
   if (!isOpen) return null;
@@ -106,7 +107,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 <History className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-sm tracking-tight">Differentiated Data History</h3>
+                <h3 className="font-bold text-sm tracking-tight">Compare history</h3>
                 <p className="text-xs text-slate-300">
                   Search, filter by date, and restore previous comparison logs
                 </p>
@@ -128,7 +129,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 type="text"
                 value={searchKeyword}
                 onChange={e => setSearchKeyword(e.target.value)}
-                placeholder="Search history keywords..."
+                placeholder="Search history"
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 dark:text-slate-200"
               />
             </div>
@@ -242,12 +243,12 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
 
                       <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
                         <div className="font-mono text-slate-700 dark:text-slate-300">
-                          <span className="text-slate-400 font-sans">Dataset A: </span>
+                          <span className="text-slate-400 font-sans">{names.a}: </span>
                           <strong>{formatValue(session.row1TotalAmount)}</strong> ({session.row1Count} entries)
                         </div>
                         <span className="text-slate-300">·</span>
                         <div className="font-mono text-slate-700 dark:text-slate-300">
-                          <span className="text-slate-400 font-sans">Dataset B: </span>
+                          <span className="text-slate-400 font-sans">{names.b}: </span>
                           <strong>{formatValue(session.row2TotalAmount)}</strong> ({session.row2Count} entries)
                         </div>
                         <span className="text-slate-300">·</span>
@@ -270,16 +271,16 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
 
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
                         <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-medium border border-emerald-200/60 dark:border-emerald-800/60">
-                          {session.identicalCount} Identical
+                          {session.identicalCount} Same
                         </span>
                         <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-medium border border-blue-200/60 dark:border-blue-800/60">
-                          {session.changedCount} Values Changed
+                          {session.changedCount} Changed
                         </span>
                         <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-medium border border-amber-200/60 dark:border-amber-800/60">
-                          {session.row1OnlyCount} Dataset A Only
+                          {session.row1OnlyCount} {statusLabel('DATASET_A_ONLY', names)}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 font-medium border border-purple-200/60 dark:border-purple-800/60">
-                          {session.row2OnlyCount} Dataset B Only
+                          {session.row2OnlyCount} {statusLabel('DATASET_B_ONLY', names)}
                         </span>
                       </div>
                     </div>
@@ -362,7 +363,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                     Are you sure you want to restore <strong>"{confirmAction.session.title}"</strong>?
                   </p>
                   <p className="text-slate-500 dark:text-slate-400 text-[11px] bg-slate-50 dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                    Note: This will load {confirmAction.session.row1Count} Dataset A and {confirmAction.session.row2Count} Dataset B entries into your active workspace.
+                    Note: This will load {confirmAction.session.row1Count} {names.a} and {confirmAction.session.row2Count} {names.b} entries into your active workspace.
                   </p>
                 </>
               )}

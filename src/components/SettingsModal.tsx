@@ -13,6 +13,7 @@ import type { RegistryData } from '../utils/registry';
 import { AppBackupData, AppTheme, downloadJson, parseBackup } from '../utils/backup';
 import { useEscapeKey } from '../utils/useEscapeKey';
 import { useNumberFormat, useSettings } from '../utils/useSettings';
+import { DEFAULT_SETTINGS, MAX_DATASET_NAME } from '../utils/settings';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ type Notice = { type: 'success' | 'error'; message: string };
 
 const TABS: { key: TabKey; label: string; Icon: LucideIcon }[] = [
   { key: 'display', label: 'Display', Icon: Palette },
-  { key: 'data', label: 'Backup & Restore', Icon: Database },
+  { key: 'data', label: 'Backup', Icon: Database },
   { key: 'about', label: 'About', Icon: Info },
 ];
 
@@ -56,6 +57,22 @@ function SettingRow({ title, description, children }: { title: string; descripti
       </div>
       {children}
     </div>
+  );
+}
+
+function NameField({ label, value, fallback, onCommit }: { label: string; value: string; fallback: string; onCommit: (name: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  React.useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    const next = draft.trim().slice(0, MAX_DATASET_NAME) || fallback;
+    setDraft(next);
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <label className="dataset-name-field">
+      <span>{label}</span>
+      <input value={draft} maxLength={MAX_DATASET_NAME} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()} />
+    </label>
   );
 }
 
@@ -96,7 +113,7 @@ export function SettingsModal({
       theme: currentTheme,
       settings,
     };
-    downloadJson(`Hopia_Backup_${new Date().toISOString().slice(0, 10)}.json`, backup);
+    downloadJson(`Entropy_Backup_${new Date().toISOString().slice(0, 10)}.json`, backup);
     flash({ type: 'success', message: 'Backup file downloaded.' });
   };
 
@@ -120,7 +137,7 @@ export function SettingsModal({
     setPendingBackup(null);
     flash({
       type: 'success',
-      message: `Restored ${data.row1.length} Dataset A entries, ${data.row2.length} Dataset B entries and ${data.historyList.length} history sessions.`,
+      message: `Restored ${data.row1.length} + ${data.row2.length} entries and ${data.historyList.length} history sessions.`,
     });
   };
 
@@ -145,7 +162,7 @@ export function SettingsModal({
             </div>
             <div>
               <h3 className="font-bold text-sm tracking-tight text-white">Settings</h3>
-              <p className="text-xs text-slate-300">Appearance, backups and about Hopia</p>
+              <p className="text-xs text-slate-300">Appearance, backups and about Entropy</p>
             </div>
           </div>
           <Button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" aria-label="Close settings">
@@ -167,7 +184,7 @@ export function SettingsModal({
             <div>
               <section className="settings-card">
                 <h4>Theme</h4>
-                <p>How Hopia looks, in every tool. Auto follows your Windows light or dark setting.</p>
+                <p>How Entropy looks, in every tool. Auto follows your Windows light or dark setting.</p>
                 <div className="grid grid-cols-3 gap-2 w-full">
                   {THEMES.map(({ value, label, hint }) => {
                     const selected = currentTheme === value;
@@ -195,7 +212,7 @@ export function SettingsModal({
               </section>
 
               <section className="settings-card">
-                <h4>Data Differentiator · Numbers</h4>
+                <h4>Compare · Numbers</h4>
                 <SettingRow
                   title="Thousands separator"
                   description={<>Show values in your comparison with commas, like <strong>{formatNumber(1234567.5)}</strong>. Decimals are never changed.</>}
@@ -205,10 +222,20 @@ export function SettingsModal({
               </section>
 
               <section className="settings-card">
-                <h4>Data Differentiator · Entries</h4>
+                <h4>Compare · Dataset names</h4>
+                <SettingRow title="Names" description="Rename the two datasets, for example Before and After, or January and February. The new names show everywhere, including exports.">
+                  <div className="dataset-name-fields">
+                    <NameField label="First dataset" value={settings.nameA} fallback={DEFAULT_SETTINGS.nameA} onCommit={nameA => updateSettings({ nameA })} />
+                    <NameField label="Second dataset" value={settings.nameB} fallback={DEFAULT_SETTINGS.nameB} onCommit={nameB => updateSettings({ nameB })} />
+                  </div>
+                </SettingRow>
+              </section>
+
+              <section className="settings-card">
+                <h4>Compare · Entries</h4>
                 <SettingRow
                   title="Hide zero-value entries"
-                  description="Keep entries with only zero or empty values out of the Dashboard list. Totals, filters and exports still count them."
+                  description="Keep entries with only zero or empty values out of the Results list. Totals, filters and exports still count them."
                 >
                   <Switch label="Hide zero-value entries" checked={settings.hideZeroEntries} onChange={hideZeroEntries => updateSettings({ hideZeroEntries })} />
                 </SettingRow>
@@ -227,7 +254,7 @@ export function SettingsModal({
 
               <section className="settings-card">
                 <h4><Download className="w-4 h-4" />Back up</h4>
-                <p>Save both datasets, marks, manual matches, "Not Match" choices, the comparison name, history, notes, registry sheets and settings in one JSON file.</p>
+                <p>Save both datasets, marks, manual matches, “not a match” choices, the comparison name, history, notes, registry sheets and settings in one JSON file.</p>
                 <Button onClick={exportBackup} className="primary-action">
                   <FileJson className="w-4 h-4" />Download backup (JSON)
                 </Button>
@@ -240,8 +267,8 @@ export function SettingsModal({
                 {pendingBackup ? (
                   <div className="settings-confirm">
                     <p>
-                      Restore <strong>{pendingBackup.name}</strong>? It has {pendingBackup.data.row1.length} Dataset A entries,{' '}
-                      {pendingBackup.data.row2.length} Dataset B entries and {pendingBackup.data.historyList.length} history sessions.
+                      Restore <strong>{pendingBackup.name}</strong>? It has {pendingBackup.data.row1.length} and{' '}
+                      {pendingBackup.data.row2.length} entries in the two datasets and {pendingBackup.data.historyList.length} history sessions.
                     </p>
                     <div>
                       <Button className="text-action" onClick={() => setPendingBackup(null)}>Cancel</Button>
@@ -256,8 +283,8 @@ export function SettingsModal({
               </section>
 
               <section className="settings-card danger">
-                <h4><Trash2 className="w-4 h-4" />Clear app data</h4>
-                <p>Delete both datasets, marks, "Not Match" choices, all saved history, your notes, your registry and your settings. This cannot be undone, so download a backup first if you may need it.</p>
+                <h4><Trash2 className="w-4 h-4" />Erase all data</h4>
+                <p>Delete both datasets, marks, “not a match” choices, all saved history, your notes, your registry and your settings. This cannot be undone, so download a backup first if you may need it.</p>
                 {confirmClear ? (
                   <div className="settings-confirm">
                     <p><AlertTriangle className="w-4 h-4 inline-block mr-1" />Delete everything? There are {row1.length + row2.length} entries and {historyList.length} history sessions.</p>
@@ -268,7 +295,7 @@ export function SettingsModal({
                   </div>
                 ) : (
                   <Button className="danger-outline-action" onClick={() => setConfirmClear(true)}>
-                    <Trash2 className="w-4 h-4" />Clear app data
+                    <Trash2 className="w-4 h-4" />Erase all data
                   </Button>
                 )}
               </section>
@@ -280,7 +307,7 @@ export function SettingsModal({
               <div className="flex items-center gap-3.5">
                 <img src="./favicon.svg" alt="" className="w-11 h-11" />
                 <div>
-                  <h4 className="font-extrabold text-slate-900 dark:text-white text-base">Hopia</h4>
+                  <h4 className="font-extrabold text-slate-900 dark:text-white text-base">Entropy</h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">Version {__APP_VERSION__}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Compare data, keep notes and track registries.</p>
                 </div>

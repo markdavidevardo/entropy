@@ -1,4 +1,9 @@
-export function downloadBlob(fileName: string, blob: Blob) {
+export async function downloadBlob(fileName: string, blob: Blob) {
+  const save = window.electronAPI?.saveFile;
+  if (save) {
+    await save(fileName, await blob.arrayBuffer());
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -9,5 +14,4 @@ export function downloadBlob(fileName: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** A safe file name from any text. */
 export const fileSafe = (name: string, fallback: string) => name.trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || fallback;

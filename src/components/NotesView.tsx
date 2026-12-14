@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, FilePlus2, FileText, Redo2, Save, Search, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, FileDown, FilePlus2, FileText, Minus, Plus, Printer, Redo2, Save, Search, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Note, noteTitle, searchNotes } from '../utils/notes';
 import { findAll } from '../utils/noteFind';
-import { exportNotesPdf, exportNotesText } from '../utils/notesExport';
+import { exportNotesPdf, exportNotesText, printNotes } from '../utils/notesExport';
 import { TextHistory, emptyTextHistory, recordEdit, redoEdit, undoEdit } from '../utils/textHistory';
 
 interface Draft {
@@ -14,12 +14,14 @@ interface Draft {
 
 type Content = Pick<Draft, 'title' | 'body'>;
 
+const NOTES_ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75];
+const NOTES_ZOOM_KEY = 'hopia_notes_zoom';
+
 const BLANK: Draft = { id: null, title: '', body: '' };
 
 const formatDate = (time: number) => new Date(time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 interface NotesViewProps {
-  /** True while the Notes tab is showing, so Ctrl+F only works here. */
   active: boolean;
   notes: Note[];
   onSave: (note: Note) => void;
@@ -30,7 +32,6 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
   const [draft, setDraft] = useState<Draft>(BLANK);
   const [history, setHistory] = useState<TextHistory<Content>>(emptyTextHistory);
   const [query, setQuery] = useState('');
-  // The note the user asked to open while the current one still has unsaved changes.
   const [pendingOpen, setPendingOpen] = useState<{ id: string | null } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -56,10 +57,25 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
   const hasText = (draft.title + draft.body).trim() !== '';
   const dirty = saved ? saved.title !== draft.title || saved.body !== draft.body : hasText;
   const visibleNotes = useMemo(() => searchNotes(notes, query), [notes, query]);
-  // Ignores notes that were deleted since they were ticked.
   const selected = useMemo(() => notes.filter(note => selection.has(note.id)), [notes, selection]);
   const allVisibleSelected = visibleNotes.length > 0 && visibleNotes.every(note => selection.has(note.id));
-  const exportList = selected.length > 0 ? selected : visibleNotes;
+  const exportList: Note[] = selected.length > 0
+    ? selected
+    : hasText ? [{ id: draft.id ?? 'draft', title: draft.title, body: draft.body, updatedAt: 0 }] : [];
+  const [zoom, setZoom] = useState<number>(() => {
+    try {
+      const stored = Number(localStorage.getItem(NOTES_ZOOM_KEY));
+      return NOTES_ZOOMS.includes(stored) ? stored : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const changeZoom = (direction: 1 | -1 | 0) => {
+    const next = direction === 0 ? 1 : NOTES_ZOOMS[Math.max(0, Math.min(NOTES_ZOOMS.length - 1, NOTES_ZOOMS.indexOf(zoom) + direction))];
+    setZoom(next);
+    try { localStorage.setItem(NOTES_ZOOM_KEY, String(next)); } catch { /* the size just is not remembered */ }
+  };
+  const exportScope = selected.length > 0 ? `${selected.length} selected` : 'this note';
 
   const matches = useMemo(
     () => (findOpen ? findAll(draft.body, findText, matchCase) : []),
@@ -83,7 +99,6 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
     return () => window.removeEventListener('keydown', onFind);
   }, [active]);
 
-  // Scroll the current match into the middle of the text box.
   useLayoutEffect(() => {
     const area = textArea.current;
     const mark = mirror.current?.querySelector<HTMLElement>('mark.current');
@@ -200,14 +215,12 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
       setDraft(current => ({ ...current, ...step.value }));
       return;
     }
-    // Nothing left to undo in this note: bring back the notes deleted last.
     const restored = trash[trash.length - 1];
     if (!restored) return;
     setTrash(stack => stack.slice(0, -1));
     setRedoTrash(stack => [...stack, restored]);
     restored.forEach(onSave);
     const count = restored.length;
-    // Only an empty page is replaced; an open note with text is left exactly as it is.
     if (!hasText && !draft.id) show(restored[0].id, restored);
     tell(`Brought back ${count === 1 ? `“${noteTitle(restored[0])}”` : `${count} notes`}.`);
   };
@@ -249,7 +262,6 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
     show(null);
   };
 
-  // Undo and redo also work when focus is on the list or the page, for example right after deleting a note.
   const shortcut = useRef({ undo, redo });
   shortcut.current = { undo, redo };
   useEffect(() => {
@@ -279,7 +291,7 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
   };
 
   return (
-    <div className="notes-layout">
+    <div className="notes-layout" style={{ '--notes-zoom': zoom } as React.CSSProperties}>
       <aside className="notes-list" aria-label="Saved notes">
         <div className="notes-list-head">
           <div className="notes-search">
@@ -297,22 +309,6 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
             {selected.length > 0 ? `${selected.length} selected` : 'Select all'}
           </label>
           <div>
-            <Button
-              className="text-action"
-              disabled={exportList.length === 0 || exporting}
-              onClick={() => exportNotes('pdf')}
-              title={`Export ${exportList.length} ${selected.length ? 'selected' : ''} as PDF`}
-            >
-              <FileText size={14} />PDF
-            </Button>
-            <Button
-              className="text-action"
-              disabled={exportList.length === 0 || exporting}
-              onClick={() => exportNotes('txt')}
-              title={`Export ${exportList.length} ${selected.length ? 'selected' : ''} as a text file`}
-            >
-              <FileText size={14} />TXT
-            </Button>
             <Button className="icon-button" disabled={selected.length === 0} onClick={() => setConfirmDeleteSelected(true)} title="Delete selected notes" aria-label="Delete selected notes">
               <Trash2 size={16} />
             </Button>
@@ -358,6 +354,17 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
           <div className="note-tools">
             <Button className="icon-button" onClick={undo} disabled={history.past.length === 0 && trash.length === 0} title={history.past.length === 0 && trash.length > 0 ? 'Bring back the deleted note (Ctrl+Z)' : 'Undo (Ctrl+Z)'} aria-label="Undo note edit"><Undo2 size={18} /></Button>
             <Button className="icon-button" onClick={redo} disabled={history.future.length === 0 && redoTrash.length === 0} title="Redo (Ctrl+Y)" aria-label="Redo note edit"><Redo2 size={18} /></Button>
+            <span className="note-tools-divider" aria-hidden />
+            <Button className="icon-button" disabled={exportList.length === 0 || exporting} onClick={() => exportNotes('pdf')} title={`Save ${exportScope} as PDF`} aria-label="Save as PDF"><FileDown size={18} /></Button>
+            <Button className="icon-button" disabled={exportList.length === 0 || exporting} onClick={() => exportNotes('txt')} title={`Save ${exportScope} as a text file`} aria-label="Save as text file"><FileText size={18} /></Button>
+            <Button className="icon-button" disabled={exportList.length === 0} onClick={() => printNotes(exportList)} title={`Print ${exportScope}`} aria-label="Print"><Printer size={18} /></Button>
+            <span className="note-tools-divider" aria-hidden />
+            <div className="reg-zoom note-zoom" role="group" aria-label="Display size">
+              <button type="button" aria-label="Make text smaller" title="Smaller" disabled={zoom <= NOTES_ZOOMS[0]} onClick={() => changeZoom(-1)}><Minus size={14} /></button>
+              <button type="button" className="reg-zoom-value" title="Back to 100%" onClick={() => changeZoom(0)}>{Math.round(zoom * 100)}%</button>
+              <button type="button" aria-label="Make text bigger" title="Bigger" disabled={zoom >= NOTES_ZOOMS[NOTES_ZOOMS.length - 1]} onClick={() => changeZoom(1)}><Plus size={14} /></button>
+            </div>
+            <span className="note-tools-divider" aria-hidden />
             {saved && (
               confirmDelete ? (
                 <>

@@ -19,18 +19,15 @@ export interface MatchedPair {
   row1Record?: DataEntry;
   row2Record?: DataEntry;
   status: DiffStatus;
-  /** 0 to 100 */
   nameSimilarityScore: number;
   matchedTokens: string[];
   distinctSimilaritiesCount: number;
-  /** Dataset B value minus Dataset A value */
   contributionDifference: number;
   percentChange: number;
   matchConfidence: 'EXACT' | 'HIGH' | 'MODERATE' | 'MANUAL' | 'UNMATCHED';
   matchExplanation: string;
 }
 
-/** What this row adds or removes: B minus A, or the whole value when the entry has no partner. */
 export function pairDifference(pair: MatchedPair): number {
   switch (pair.status) {
     case 'VALUES_CHANGED': return pair.contributionDifference;
@@ -53,7 +50,6 @@ export interface ReconciliationSummary {
   highMatchCount: number;
 }
 
-/** Lowercases and strips accents and symbols, leaving letters, digits and single spaces. */
 export function normalizeName(str: string): string {
   if (!str) return '';
   return str
@@ -65,7 +61,6 @@ export function normalizeName(str: string): string {
     .trim();
 }
 
-/** Splits a name into unique words, joining particles like "de la" or "van der" to the next word. */
 export function extractNameTokens(name: string): string[] {
   const normalized = normalizeName(name);
   if (!normalized) return [];
@@ -94,12 +89,10 @@ export function extractNameTokens(name: string): string[] {
     tokens.push(w);
   }
 
-  // Single letters (initials) are dropped unless the name is only one word.
   const unique = Array.from(new Set(tokens));
   return unique.length > 1 ? unique.filter(t => t.length > 1) : unique;
 }
 
-/** Edit distance between two words. */
 export function levenshteinDistance(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -118,7 +111,6 @@ export function levenshteinDistance(a: string, b: string): number {
   return row[b.length];
 }
 
-/** 0 to 1 similarity between two words. */
 export function wordSimilarity(w1: string, w2: string): number {
   if (w1 === w2) return 1.0;
   const clean1 = w1.replace(/\s+/g, '');
@@ -128,7 +120,6 @@ export function wordSimilarity(w1: string, w2: string): number {
   const maxLen = Math.max(w1.length, w2.length);
   if (maxLen === 0) return 1.0;
   
-  // Truncated words count as a near match.
   if (w1.length >= 3 && w2.length >= 3) {
     if (w1.startsWith(w2) || w2.startsWith(w1)) {
       return 0.88;
@@ -139,7 +130,6 @@ export function wordSimilarity(w1: string, w2: string): number {
   return Math.max(0, 1 - dist / maxLen);
 }
 
-/** Scores how alike two names are, word by word. */
 export function evaluateNameSimilarity(name1: string, name2: string): {
   score: number;
   matchedTokens: string[];
@@ -214,14 +204,12 @@ export function evaluateNameSimilarity(name1: string, name2: string): {
   };
 }
 
-/** Compares Dataset A (before) with Dataset B (after). */
 export function differentiateGroups(
   row1: DataEntry[],
   row2: DataEntry[],
   options?: {
     minDistinctTokens?: number;
     minScoreThreshold?: number;
-    /** Dataset A id -> Dataset B id */
     manualPairs?: Record<string, string>;
     rejectedPairs?: string[];
   }
@@ -341,7 +329,7 @@ export function differentiateGroups(
         contributionDifference: -rec1.contribution,
         percentChange: -100,
         matchConfidence: 'UNMATCHED',
-        matchExplanation: 'Entry present in Dataset A (Baseline) but missing in Dataset B (Current)'
+        matchExplanation: 'Found only in the first list'
       });
     }
   }
@@ -358,7 +346,7 @@ export function differentiateGroups(
         contributionDifference: rec2.contribution,
         percentChange: 100,
         matchConfidence: 'UNMATCHED',
-        matchExplanation: 'Entry present in Dataset B (Current) but missing in Dataset A (Baseline)'
+        matchExplanation: 'Found only in the second list'
       });
     }
   }
@@ -389,7 +377,6 @@ export function differentiateGroups(
   return { pairs, summary };
 }
 
-/** Turns pasted text (Excel, CSV or plain lines) into entries: a name plus a value on each line. */
 export function parsePastedRecords(
   rawText: string,
   defaultAgency: 'SSS' | 'PhilHealth' | 'Pag-IBIG' | 'General' = 'General'
@@ -400,7 +387,6 @@ export function parsePastedRecords(
   const records: DataEntry[] = [];
 
   const parseAmountFromToken = (token: string): number | null => {
-    // Strip currency signs, codes and quotes.
     const cleaned = token
       .replace(/^["'“”‘’₱$€£¥\s]+|["'“”‘’\s]+$/g, '')
       .replace(/^(?:PHP|USD|EUR|GBP)\s*/i, '')
@@ -436,7 +422,6 @@ export function parsePastedRecords(
     }
 
     if (tokens.length >= 2) {
-      // The value is the last token that reads as a number.
       let amountIndex = -1;
       let parsedAmount: number | null = null;
 
@@ -453,25 +438,21 @@ export function parsePastedRecords(
         amount = parsedAmount;
         let nameTokens = tokens.slice(0, amountIndex);
 
-        // A leading "1", "#1" or "1." is a row number, not part of the name.
         if (nameTokens.length >= 2 && /^(?:#?\d+|\d+\.)$/.test(nameTokens[0])) {
           refId = nameTokens[0];
           nameTokens = nameTokens.slice(1);
         }
 
-        // Whatever follows the value is kept as a reference.
         if (tokens.length > amountIndex + 1 && !refId) {
           refId = tokens.slice(amountIndex + 1).join(' ').trim();
         }
 
         name = cleanNameString(nameTokens.join(' '));
       } else {
-        // No number on the line: all of it is the name.
         name = cleanNameString(tokens.join(' '));
         amount = 0;
       }
     } else {
-      // Single column with a number at the end.
       const trailingNumberRegex = /(.*?)(?:[\s,;:\t]+(?:[₱$€£¥]|PHP|USD|EUR)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?))\s*$/i;
       const match = line.match(trailingNumberRegex);
 
@@ -530,7 +511,6 @@ function fixedFormat(decimals: number, grouping: boolean) {
   return format;
 }
 
-/** Fixed decimals with optional thousands commas: 1234567.5 -> "1,234,567.50". */
 export function formatValue(amount: number, { grouping = true, decimals = 2 } = {}): string {
   return fixedFormat(decimals, grouping).format(amount);
 }
@@ -545,7 +525,6 @@ export function formatPlain(amount: number, grouping = true): string {
   return text.replace(/^(-?)(\d+)/, (_, sign: string, whole: string) => sign + whole.replace(/\B(?=(\d{3})+$)/g, ','));
 }
 
-/** Reads a typed number, ignoring commas. Anything unreadable counts as 0. */
 export function cleanNumberInput(val: string | number): number {
   const parsed = typeof val === 'number' ? val : parseFloat(val.replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;

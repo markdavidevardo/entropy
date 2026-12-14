@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Download, FileText, Loader2, Tag } from 'lucide-react';
+import { Download, FileText, Loader2, Printer, Tag } from 'lucide-react';
 import type jsPDF from 'jspdf';
 import { Button } from './ui/Button';
 import { PageControls, PAGE_SIZE } from './PageControls';
 import { MatchedPair, ReconciliationSummary, pairDifference } from '../utils/matcher';
-import { useNumberFormat } from '../utils/useSettings';
+import { downloadBlob, fileSafe } from '../utils/download';
+import { escapeHtml, printHtml } from '../utils/print';
+import { useDatasetNames, useNumberFormat } from '../utils/useSettings';
+import { statusLabel } from '../utils/statusLabels';
 
 interface PrintReportViewProps {
   pairs: MatchedPair[];
@@ -12,13 +15,6 @@ interface PrintReportViewProps {
   sheetTitle?: string;
   onChangeSheetTitle: (title: string) => void;
 }
-
-const STATUS_TEXT: Record<MatchedPair['status'], string> = {
-  IDENTICAL: 'Unchanged',
-  VALUES_CHANGED: 'Values Changed',
-  DATASET_A_ONLY: 'Dataset A Only',
-  DATASET_B_ONLY: 'Dataset B Only',
-};
 
 const DIFFERENCE_COLOR: Record<MatchedPair['status'], string> = {
   IDENTICAL: 'text-emerald-700 dark:text-emerald-300',
@@ -29,16 +25,12 @@ const DIFFERENCE_COLOR: Record<MatchedPair['status'], string> = {
 
 export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheetTitle }: PrintReportViewProps) {
   const { value: formatValue } = useNumberFormat();
+  const names = useDatasetNames();
+  const STATUS_TEXT = { IDENTICAL: statusLabel('IDENTICAL', names), VALUES_CHANGED: statusLabel('VALUES_CHANGED', names), DATASET_A_ONLY: statusLabel('DATASET_A_ONLY', names), DATASET_B_ONLY: statusLabel('DATASET_B_ONLY', names) } as Record<MatchedPair['status'], string>;
   const [page, setPage] = useState(0);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const pageCount = Math.max(1, Math.ceil(pairs.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
-
-  const currentDate = new Date().toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
 
   const signed = (amount: number) => `${amount > 0 ? '+' : ''}${formatValue(amount)}`;
 
@@ -56,17 +48,13 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
     doc.setTextColor(24, 33, 47);
-    const title = (sheetTitle.trim() || 'Data Differentiation Report').toUpperCase();
-    const titleLines: string[] = doc.splitTextToSize(title, contentWidth).slice(0, 2);
-    doc.text(titleLines, left, 45);
-    let y = 45 + (titleLines.length - 1) * 19;
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`Generated ${currentDate}  |  Hopia`, left, y + 16);
-
-    const boxTop = y + 30;
+    const title = sheetTitle.trim().toUpperCase();
+    let boxTop = 40;
+    if (title) {
+      const titleLines: string[] = doc.splitTextToSize(title, contentWidth).slice(0, 2);
+      doc.text(titleLines, left, 45);
+      boxTop = 45 + (titleLines.length - 1) * 19 + 16;
+    }
     const boxHeight = 62;
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
@@ -74,10 +62,10 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
 
     const columnWidth = contentWidth / 4;
     const columns: Array<{ label: string; value: string; note: string; color: [number, number, number] }> = [
-      { label: 'Dataset A total', value: formatValue(summary.row1TotalAmount), note: `${summary.row1TotalCount} records`, color: [30, 41, 59] },
-      { label: 'Dataset B total', value: formatValue(summary.row2TotalAmount), note: `${summary.row2TotalCount} records`, color: [30, 41, 59] },
+      { label: `${names.a} total`, value: formatValue(summary.row1TotalAmount), note: `${summary.row1TotalCount} records`, color: [30, 41, 59] },
+      { label: `${names.b} total`, value: formatValue(summary.row2TotalAmount), note: `${summary.row2TotalCount} records`, color: [30, 41, 59] },
       {
-        label: 'Net difference (B - A)',
+        label: `Difference (${names.b} − ${names.a})`,
         value: signed(summary.netAmountDifference),
         note: summary.netAmountDifference === 0 ? 'No net change' : summary.netAmountDifference > 0 ? 'Net increase' : 'Net decrease',
         color: [30, 41, 59],
@@ -107,10 +95,10 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     doc.text('Breakdown', bx, boxTop + 17);
     doc.setFont('helvetica', 'bold');
     ([
-      [summary.identicalCount, 'Identical', [22, 128, 61]],
-      [summary.changedContributionCount, 'Values changed', [29, 78, 216]],
-      [summary.row1OnlyCount, 'Dataset A only', [180, 83, 9]],
-      [summary.row2OnlyCount, 'Dataset B only', [126, 34, 206]],
+      [summary.identicalCount, 'Same', [22, 128, 61]],
+      [summary.changedContributionCount, 'Changed', [29, 78, 216]],
+      [summary.row1OnlyCount, STATUS_TEXT.DATASET_A_ONLY, [180, 83, 9]],
+      [summary.row2OnlyCount, STATUS_TEXT.DATASET_B_ONLY, [126, 34, 206]],
     ] as [number, string, [number, number, number]][]).forEach(([n, label, c], i) => {
       const y = boxTop + 27 + i * 8.5;
       doc.setTextColor(...c);
@@ -119,12 +107,7 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     });
     doc.setFont('helvetica', 'normal');
 
-    const statusLabel: Record<MatchedPair['status'], string> = {
-      IDENTICAL: 'Identical',
-      VALUES_CHANGED: 'Values changed',
-      DATASET_A_ONLY: 'Dataset A only',
-      DATASET_B_ONLY: 'Dataset B only',
-    };
+    const statusLabels = STATUS_TEXT;
     const statusColor: Record<MatchedPair['status'], [number, number, number]> = {
       IDENTICAL: [22, 128, 61],
       VALUES_CHANGED: [29, 78, 216],
@@ -140,14 +123,14 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
         p.row2Record ? `${p.row2Record.name}\n${formatValue(p.row2Record.contribution)}` : '-',
         p.row1Record && p.row2Record ? `${p.nameSimilarityScore}%` : '-',
         difference === 0 ? formatValue(0) : signed(difference),
-        statusLabel[p.status],
+        statusLabels[p.status],
       ];
     });
 
     autoTable(doc, {
       startY: boxTop + boxHeight + 14,
       margin: { left, right: left, top: 40, bottom: 44 },
-      head: [['#', 'Dataset A', 'Dataset B', 'Match', 'Difference', 'Status']],
+      head: [['#', names.a, names.b, 'Match', 'Difference', 'Status']],
       body,
       theme: 'striped',
       headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8, valign: 'middle' },
@@ -174,7 +157,6 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
       },
     });
 
-    // Page numbers go in last, once the total is known.
     const totalPages = doc.getNumberOfPages();
     for (let page = 1; page <= totalPages; page++) {
       doc.setPage(page);
@@ -191,8 +173,7 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     setIsExportingPdf(true);
     try {
       const doc = await generatePdfDocument();
-      const sanitizedTitle = (sheetTitle.trim() || 'Data_Differentiation_Report').replace(/[^a-zA-Z0-9_-]/g, '_');
-      doc.save(`${sanitizedTitle}.pdf`);
+      downloadBlob(`${fileSafe(sheetTitle, 'Comparison')}.pdf`, doc.output('blob'));
     } catch (err) {
       console.error('PDF export error:', err);
     } finally {
@@ -200,17 +181,26 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     }
   };
 
+  const handlePrint = () => {
+    const cell = (name?: string, value?: number) => (name === undefined ? '<td>-</td><td></td>' : `<td>${escapeHtml(name)}</td><td style="text-align:right">${escapeHtml(formatValue(value ?? 0))}</td>`);
+    const rows = pairs.map((p, i) => {
+      const d = pairDifference(p);
+      return `<tr><td>${i + 1}</td>${cell(p.row1Record?.name, p.row1Record?.contribution)}${cell(p.row2Record?.name, p.row2Record?.contribution)}<td style="text-align:right">${d === 0 ? formatValue(0) : signed(d)}</td><td>${STATUS_TEXT[p.status]}</td></tr>`;
+    }).join('');
+    const totals = `<p style="font-size:9pt;margin:0 0 10pt">${escapeHtml(names.a)}: ${escapeHtml(formatValue(summary.row1TotalAmount))} (${summary.row1TotalCount} records) &nbsp;|&nbsp; ${escapeHtml(names.b)}: ${escapeHtml(formatValue(summary.row2TotalAmount))} (${summary.row2TotalCount} records) &nbsp;|&nbsp; Difference: ${escapeHtml(signed(summary.netAmountDifference))}</p>`;
+    const heading = sheetTitle.trim() ? `<h1>${escapeHtml(sheetTitle.trim())}</h1>` : '';
+    printHtml(sheetTitle.trim() || 'Comparison', `${heading}${totals}<table><thead><tr><th>#</th><th>${escapeHtml(names.a)}</th><th>Value</th><th>${escapeHtml(names.b)}</th><th>Value</th><th>Difference</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`);
+  };
+
   const handleExportCSV = () => {
     const metadataHeader = [
-      ['Application', 'Hopia'],
-      ['Sheet Name', sheetTitle.trim() || 'Data Differentiation'],
-      ['Generated Date', currentDate],
-      ['Dataset A Total', `${formatValue(summary.row1TotalAmount)} (${summary.row1TotalCount} records)`],
-      ['Dataset B Total', `${formatValue(summary.row2TotalAmount)} (${summary.row2TotalCount} records)`],
-      ['Net Value Difference (B - A)', `${summary.netAmountDifference > 0 ? '+' : ''}${formatValue(summary.netAmountDifference)}`],
-      ['Status Breakdown', `Identical: ${summary.identicalCount} | Values Changed: ${summary.changedContributionCount} | Dataset A Only: ${summary.row1OnlyCount} | Dataset B Only: ${summary.row2OnlyCount}`],
+      ...(sheetTitle.trim() ? [['Sheet Name', sheetTitle.trim()]] : []),
+      [`${names.a} Total`, `${formatValue(summary.row1TotalAmount)} (${summary.row1TotalCount} records)`],
+      [`${names.b} Total`, `${formatValue(summary.row2TotalAmount)} (${summary.row2TotalCount} records)`],
+      [`Difference (${names.b} − ${names.a})`, `${summary.netAmountDifference > 0 ? '+' : ''}${formatValue(summary.netAmountDifference)}`],
+      ['Status Breakdown', `Same: ${summary.identicalCount} | Changed: ${summary.changedContributionCount} | ${STATUS_TEXT.DATASET_A_ONLY}: ${summary.row1OnlyCount} | ${STATUS_TEXT.DATASET_B_ONLY}: ${summary.row2OnlyCount}`],
       ['', ''],
-    ];
+    ] as string[][];
 
     const metaLines = metadataHeader
       .map(row => row[0] === '' ? '' : `"${row[0]}","${(row[1] || '').replace(/"/g, '""')}"`)
@@ -218,10 +208,10 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
 
     const headers = [
       'Status',
-      'Dataset A: Name',
-      'Dataset A: Value',
-      'Dataset B: Name',
-      'Dataset B: Value',
+      `${names.a}: Name`,
+      `${names.a}: Value`,
+      `${names.b}: Name`,
+      `${names.b}: Value`,
       'Value Difference',
       'Similarity Score (%)',
       'Distinct Common Parts',
@@ -229,7 +219,7 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     ];
 
     const rows = pairs.map(p => [
-      `"${p.status}"`,
+      `"${STATUS_TEXT[p.status]}"`,
       `"${(p.row1Record?.name || '').replace(/"/g, '""')}"`,
       p.row1Record?.contribution || 0,
       `"${(p.row2Record?.name || '').replace(/"/g, '""')}"`,
@@ -241,16 +231,7 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
     ]);
 
     const csvContent = `${metaLines}\n${headers.map(h => `"${h}"`).join(',')}\n${rows.map(r => r.join(',')).join('\n')}`;
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    const sanitizedTitle = (sheetTitle.trim() || 'Data_Differentiation').replace(/[^a-zA-Z0-9_-]/g, '_');
-    link.setAttribute('download', `${sanitizedTitle}_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(`${fileSafe(sheetTitle, 'Comparison')}.csv`, new Blob(['\ufeff', csvContent], { type: 'text/csv;charset=utf-8' }));
   };
 
   return (
@@ -267,7 +248,7 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
               type="text"
               value={sheetTitle}
               onChange={e => onChangeSheetTitle(e.target.value)}
-              placeholder="Name for this sheet..."
+              placeholder="Title (optional, shown on the export)"
               className="w-48 px-2 py-0.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
@@ -282,10 +263,18 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
             <span>Export CSV</span>
           </Button>
           <Button
+            onClick={handlePrint}
+            className="px-3.5 py-1.5 bg-slate-600 hover:bg-slate-700 active:scale-95 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
+            title="Print with your default printer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print</span>
+          </Button>
+          <Button
             onClick={handleExportPDF}
             disabled={isExportingPdf}
             className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-800 active:scale-95 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-60"
-            title="Export as professional PDF document"
+            title="Save as a PDF"
           >
             {isExportingPdf ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -298,31 +287,22 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
       </div>
 
       <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 p-8 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm print:shadow-none print:border-none print:p-0 print:bg-white print:text-slate-800">
-        <div className="border-b-2 border-slate-900 dark:border-slate-200 pb-4 mb-6">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight uppercase">
-                {sheetTitle.trim() || 'Data Differentiation'}
-              </h1>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                  Generated Date: {currentDate}
-                </span>
-              </div>
-            </div>
+        {sheetTitle.trim() && (
+          <div className="border-b-2 border-slate-900 dark:border-slate-200 pb-4 mb-6">
+            <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight uppercase">{sheetTitle.trim()}</h1>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-4 gap-4 p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg mb-6 text-xs">
           <div>
-            <div className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">Dataset A:</div>
+            <div className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">{names.a}:</div>
             <div className="text-base font-bold text-slate-800 dark:text-slate-100 font-mono">
               {formatValue(summary.row1TotalAmount)}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">{summary.row1TotalCount} records</div>
           </div>
           <div>
-            <div className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">Dataset B:</div>
+            <div className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">{names.b}:</div>
             <div className="text-base font-bold text-slate-800 dark:text-slate-100 font-mono">
               {formatValue(summary.row2TotalAmount)}
             </div>
@@ -339,16 +319,16 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
             </div>
           </div>
           <div>
-            <div className="text-slate-500 dark:text-slate-400 font-medium">Dataset Breakdown:</div>
+            <div className="text-slate-500 dark:text-slate-400 font-medium">Breakdown:</div>
             <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs font-semibold">
               <span className="text-right font-mono text-emerald-700 dark:text-emerald-300">{summary.identicalCount}</span>
-              <span className="text-emerald-700 dark:text-emerald-300">Identical Matches</span>
+              <span className="text-emerald-700 dark:text-emerald-300">Same</span>
               <span className="text-right font-mono text-blue-700 dark:text-blue-300">{summary.changedContributionCount}</span>
-              <span className="text-blue-700 dark:text-blue-300">Values Changed</span>
+              <span className="text-blue-700 dark:text-blue-300">Changed</span>
               <span className="text-right font-mono text-amber-700 dark:text-amber-300">{summary.row1OnlyCount}</span>
-              <span className="text-amber-700 dark:text-amber-300">Dataset A Only</span>
+              <span className="text-amber-700 dark:text-amber-300">{STATUS_TEXT.DATASET_A_ONLY}</span>
               <span className="text-right font-mono text-purple-600 dark:text-purple-300">{summary.row2OnlyCount}</span>
-              <span className="text-purple-600 dark:text-purple-300">Dataset B Only</span>
+              <span className="text-purple-600 dark:text-purple-300">{STATUS_TEXT.DATASET_B_ONLY}</span>
             </div>
           </div>
         </div>
@@ -359,10 +339,10 @@ export function PrintReportView({ pairs, summary, sheetTitle = '', onChangeSheet
             <thead>
               <tr className="border-b-2 border-slate-300 dark:border-slate-600 bg-slate-100/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold uppercase text-[10px]">
                 <th className="py-2 px-2 w-8">#</th>
-                <th className="py-2 px-2">Dataset A name</th>
-                <th className="py-2 px-2 text-right">Dataset A value</th>
-                <th className="py-2 px-2">Dataset B name</th>
-                <th className="py-2 px-2 text-right">Dataset B value</th>
+                <th className="py-2 px-2">{names.a} name</th>
+                <th className="py-2 px-2 text-right">{names.a} value</th>
+                <th className="py-2 px-2">{names.b} name</th>
+                <th className="py-2 px-2 text-right">{names.b} value</th>
                 <th className="py-2 px-2 text-right">Difference</th>
                 <th className="py-2 px-2 text-center">Status</th>
               </tr>

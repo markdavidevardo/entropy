@@ -1,4 +1,3 @@
-/** Undo and redo for one piece of text. Quick typing collapses into a single step. */
 export interface TextHistory<T> {
   past: T[];
   future: T[];
@@ -10,7 +9,6 @@ const MAX_STEPS = 200;
 
 export const emptyTextHistory = <T>(): TextHistory<T> => ({ past: [], future: [], lastEditAt: 0 });
 
-/** Call with the value from before the edit. */
 export function recordEdit<T>(history: TextHistory<T>, before: T, now: number): TextHistory<T> {
   const merge = history.past.length > 0 && now - history.lastEditAt < MERGE_WINDOW_MS;
   return {

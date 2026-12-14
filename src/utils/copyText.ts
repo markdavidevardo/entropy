@@ -1,10 +1,6 @@
-// Copy all text from the screen the user is looking at.
-// Input values and table rows are included, so dataset names and numbers come out as plain text
-// (one row per line, columns separated by tabs, so it pastes cleanly into Excel).
 
 const isModal = (el: Element) => el.classList.contains('fixed') && el.classList.contains('inset-0');
 
-/** The open dialog if there is one, otherwise the main workspace. */
 function currentScreen(): HTMLElement | null {
   const modals = [...document.querySelectorAll<HTMLElement>('body *')].filter(isModal);
   return modals[modals.length - 1] ?? document.querySelector<HTMLElement>('.workspace-content');
@@ -54,7 +50,6 @@ export async function writeClipboard(text: string) {
   else await navigator.clipboard.writeText(text);
 }
 
-/** Copies the current screen's text. Returns the number of lines copied, or 0 if there was nothing. */
 export async function copyScreenText(): Promise<number> {
   const root = currentScreen();
   if (!root) return 0;

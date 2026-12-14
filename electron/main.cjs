@@ -1,15 +1,32 @@
-const { app, BrowserWindow, Menu, ipcMain, shell, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-// Keep the saved data of the app's earlier name, so nothing is lost after the rename.
 const dataFolder = (name) => path.join(app.getPath('appData'), name);
-if (!fs.existsSync(dataFolder('Hopia'))) {
-  const earlier = ['Data Differentiator', 'contribution-differentiator-pro'].find((name) => fs.existsSync(dataFolder(name)));
+if (!fs.existsSync(dataFolder('Entropy'))) {
+  const earlier = ['A', 'Hopia', 'Data Differentiator', 'contribution-differentiator-pro'].find((name) => fs.existsSync(dataFolder(name)));
   if (earlier) app.setPath('userData', dataFolder(earlier));
 }
 
 let win;
+
+// Stale graphics and code caches from an older build can leave the window blank, so they are cleared once per version.
+const clearStaleCaches = () => {
+  const marker = path.join(app.getPath('userData'), 'cache-version.txt');
+  let previous = '';
+  try { previous = fs.readFileSync(marker, 'utf8'); } catch { /* first run */ }
+  if (previous === app.getVersion()) return;
+  for (const name of ['GPUCache', 'Code Cache', 'DawnCache', 'GrShaderCache', 'ShaderCache']) {
+    try { fs.rmSync(path.join(app.getPath('userData'), name), { recursive: true, force: true }); } catch { /* cache only */ }
+  }
+  try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(marker, app.getVersion()); } catch { /* try again next start */ }
+};
+clearStaleCaches();
+
+const logFile = () => path.join(app.getPath('userData'), 'entropy-log.txt');
+const writeLog = (text) => {
+  try { fs.appendFileSync(logFile(), `${new Date().toISOString()} ${text}\n`); } catch { /* logging is best effort */ }
+};
 
 // Only real web links are ever handed to the user's default browser.
 const isWebUrl = (url) => /^https?:\/\//i.test(url);
@@ -30,6 +47,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      v8CacheOptions: 'bypassHeatCheck',
       preload: path.join(__dirname, 'preload.cjs')
     }
   });
@@ -39,8 +57,11 @@ function createWindow() {
     win.show();
   });
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  win.webContents.on('did-fail-load', (_e, code, description, url) => writeLog(`load failed ${code} ${description} ${url}`));
+  win.webContents.on('render-process-gone', (_e, details) => writeLog(`renderer gone: ${details.reason} (${details.exitCode})`));
+  win.webContents.on('preload-error', (_e, file, error) => writeLog(`preload error in ${file}: ${error && error.message}`));
+  win.webContents.on('console-message', (_e, level, message, line, source) => { if (level >= 2) writeLog(`${message} (${source}:${line})`); });
 
-  // Links like "Connect on Facebook" open in the user's own browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     openInBrowser(url);
     return { action: 'deny' };
@@ -52,7 +73,6 @@ function createWindow() {
     }
   });
 
-  // Right-click menu: copy, paste and select all work on any text in the app.
   win.webContents.on('context-menu', (_event, params) => {
     const { isEditable, selectionText, editFlags } = params;
     const hasSelection = selectionText.trim().length > 0;
@@ -89,6 +109,18 @@ ipcMain.on('window:toggle-maximize', () => {
 ipcMain.on('window:close', () => win && win.close());
 ipcMain.on('app:open-external', (_e, url) => openInBrowser(String(url)));
 ipcMain.on('app:copy-text', (_e, text) => clipboard.writeText(String(text)));
+
+ipcMain.handle('app:save-file', async (_e, name, data) => {
+  const fileName = path.basename(String(name)).replace(/[<>:"/\\|?*]+/g, '_') || 'Export';
+  const ext = path.extname(fileName).slice(1);
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('downloads'), fileName),
+    filters: ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : []
+  });
+  if (canceled || !filePath) return false;
+  await fs.promises.writeFile(filePath, Buffer.from(data));
+  return true;
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

@@ -1,6 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowRightLeft, ClipboardPaste, Download, Eraser, FileDiff, FilePen, Sheet, History, LayoutDashboard, Moon, Settings, Sun, Table2 } from 'lucide-react';
+import { ArrowRightLeft, ClipboardPaste, Download, Eraser, FilePen, Sheet, History, LayoutDashboard, Minus, Moon, Plus, Settings, SquareSplitHorizontal, Sun, Table2 } from 'lucide-react';
 import { WindowsTitleBar } from './components/WindowsTitleBar';
 import { SummaryCards } from './components/SummaryCards';
 import { DiffTable } from './components/DiffTable';
@@ -75,22 +75,25 @@ const quote = (name?: string) => `“${(name || '').trim() || 'Untitled'}”`;
 
 type Change = Partial<WorkspaceSnapshot> | ((current: WorkspaceSnapshot) => Partial<WorkspaceSnapshot>);
 
-// The three main tools of the app. Data Differentiator has its own pages inside it.
 const MODULES = [
-  { key: 'differentiator', label: 'Data Differentiator', Icon: FileDiff, home: 'diff' },
+  { key: 'differentiator', label: 'Compare', Icon: SquareSplitHorizontal, home: 'diff' },
   { key: 'registry', label: 'Registry', Icon: Sheet, home: 'registry' },
   { key: 'notes', label: 'Notes', Icon: FilePen, home: 'notes' },
 ] as const;
 
+const DD_ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+const DD_ZOOM_KEY = 'hopia_dd_zoom';
+const readStorage = (key: string) => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+
 const DIFFERENTIATOR_PAGES = [
-  { key: 'diff', label: 'Dashboard', Icon: LayoutDashboard },
+  { key: 'diff', label: 'Results', Icon: LayoutDashboard },
   { key: 'editor', label: 'Data Editor', Icon: Table2 },
   { key: 'report', label: 'Export', Icon: Download },
 ] as const;
 
 const moduleOf = (tab: Tab): Module => (tab === 'notes' || tab === 'registry' ? tab : 'differentiator');
-
-const datasetName = (target: 'row1' | 'row2') => (target === 'row1' ? 'Dataset A' : 'Dataset B');
 
 function useSeen(flag: boolean) {
   const [seen, setSeen] = useState(flag);
@@ -100,6 +103,8 @@ function useSeen(flag: boolean) {
 
 export default function App() {
   const settingsValue = useSettingsState();
+  const datasetNames = useRef({ row1: settingsValue.settings.nameA, row2: settingsValue.settings.nameB });
+  datasetNames.current = { row1: settingsValue.settings.nameA, row2: settingsValue.settings.nameB };
   const { updateSettings } = settingsValue;
 
   const [workspace, setWorkspaceState] = useState<WorkspaceSnapshot>(loadWorkspace);
@@ -119,9 +124,19 @@ export default function App() {
   const [entryLabel, setEntryLabel] = useState('');
   const [activeTab, setActiveTab] = useState<Tab>('diff');
   const [visitedTabs, setVisitedTabs] = useState(() => new Set<Tab>(['diff']));
-  // The page of Data Differentiator last open, so coming back lands where you left.
   const lastDiffPage = useRef<Tab>('diff');
   const [activeFilter, setActiveFilter] = useState('ALL');
+  const [ddZoom, setDdZoom] = useState<number>(() => {
+    const stored = Number(readStorage(DD_ZOOM_KEY));
+    return DD_ZOOMS.includes(stored) ? stored : 1;
+  });
+  const changeDdZoom = useCallback((direction: 1 | -1 | 0) => {
+    setDdZoom(current => {
+      const next = direction === 0 ? 1 : DD_ZOOMS[Math.max(0, Math.min(DD_ZOOMS.length - 1, DD_ZOOMS.indexOf(current) + direction))];
+      try { localStorage.setItem(DD_ZOOM_KEY, String(next)); } catch { /* the size just is not remembered */ }
+      return next;
+    });
+  }, []);
   const tabScroll = useRef<Record<string, number>>({});
   const activeModule = moduleOf(activeTab);
   const isDifferentiator = activeModule === 'differentiator';
@@ -130,7 +145,6 @@ export default function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  // Once opened, a dialog stays mounted so it can play its closing animation.
   const settingsSeen = useSeen(isSettingsOpen);
   const historySeen = useSeen(isHistoryOpen);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
@@ -153,8 +167,6 @@ export default function App() {
   const dismissToast = useCallback(() => setToast(null), []);
   const showToast = useCallback((message: Omit<ToastMessage, 'id'>) => setToast({ ...message, id: Date.now() }), []);
 
-  // Every change to the workspace goes through here so it can be undone. Pass a function
-  // to build the change from the newest data instead of a captured copy.
   const commit = useCallback((change: Change, label: string, announce = false, mergeKey?: string) => {
     const before = latest.current;
     const merged = { ...before, ...(typeof change === 'function' ? change(before) : change) };
@@ -168,15 +180,14 @@ export default function App() {
   const commitList = useCallback((target: 'row1' | 'row2', update: (list: DataEntry[]) => DataEntry[]) => {
     const before = latest.current[target];
     const after = update(before);
-    commit({ [target]: after }, describeListChange(datasetName(target), before, after));
+    commit({ [target]: after }, describeListChange(datasetNames.current[target], before, after));
   }, [commit]);
 
-  // Each cell gets its own undo step, so one undo never wipes out other edited entries.
   const handleEditField = useCallback((target: 'row1' | 'row2', id: string, field: 'name' | 'contribution', value: string | number) => {
     const entry = latest.current[target].find(item => item.id === id);
     commit(
       current => ({ [target]: current[target].map(item => (item.id === id ? { ...item, [field]: value } : item)) }),
-      `Edited ${quote(entry?.name)} in ${datasetName(target)}`,
+      `Edited ${quote(entry?.name)} in ${datasetNames.current[target]}`,
       false,
       `edit:${target}:${id}:${field}`
     );
@@ -283,7 +294,6 @@ export default function App() {
     return () => media.removeEventListener('change', apply);
   }, [theme]);
 
-  // Saved shortly after editing stops, and right away when the window closes.
   useEffect(() => {
     const persist = () => {
       try {
@@ -315,7 +325,7 @@ export default function App() {
 
   const handleBulkImport = (records: DataEntry[], target: 'row1' | 'row2', mode: 'append' | 'replace') => {
     const count = `${records.length} ${records.length === 1 ? 'entry' : 'entries'}`;
-    const label = mode === 'append' ? `Pasted ${count} into ${datasetName(target)}` : `Replaced ${datasetName(target)} with ${count}`;
+    const label = mode === 'append' ? `Pasted ${count} into ${datasetNames.current[target]}` : `Replaced ${datasetNames.current[target]} with ${count}`;
     commit(current => ({ [target]: mode === 'append' ? [...current[target], ...records] : records }), label, true);
   };
 
@@ -350,7 +360,6 @@ export default function App() {
     );
   };
 
-  // Unmatched entries from the dataset opposite the one being matched.
   const matchCandidates = useMemo(() => {
     if (!matchingPair) return [];
     const wantA = !matchingPair.row1Record;
@@ -422,7 +431,7 @@ export default function App() {
     saveHistorySession({
       category: 'General',
       title: entryLabel.trim() || 'Comparison',
-      notes: `Differentiated ${row1.length} Dataset A vs ${row2.length} Dataset B entries`,
+      notes: `Compared ${row1.length} ${settingsValue.settings.nameA} with ${row2.length} ${settingsValue.settings.nameB}`,
       row1Count: row1.length,
       row1TotalAmount: summary.row1TotalAmount,
       row2Count: row2.length,
@@ -450,10 +459,9 @@ export default function App() {
     switchTab('diff');
   };
 
-  // The pages of Data Differentiator, with the tools that belong to it.
   const differentiatorNav = (
     <div className="module-subnav">
-      <div className="segmented" role="tablist" aria-label="Data Differentiator pages">
+      <div className="segmented" role="tablist" aria-label="Compare pages">
         {DIFFERENTIATOR_PAGES.map(({ key, label, Icon }) => (
           <Button key={key} role="tab" aria-selected={activeTab === key} className={`segment ${activeTab === key ? 'active' : ''}`} onClick={() => switchTab(key)}>
             <Icon size={16} />{label}
@@ -461,6 +469,11 @@ export default function App() {
         ))}
       </div>
       <div className="module-actions">
+        <div className="reg-zoom dd-zoom-control" role="group" aria-label="Display size">
+          <button type="button" aria-label="Make everything smaller" title="Smaller display" disabled={ddZoom <= DD_ZOOMS[0]} onClick={() => changeDdZoom(-1)}><Minus size={14} /></button>
+          <button type="button" className="reg-zoom-value" title="Back to 100%" onClick={() => changeDdZoom(0)}>{Math.round(ddZoom * 100)}%</button>
+          <button type="button" aria-label="Make everything bigger" title="Bigger display" disabled={ddZoom >= DD_ZOOMS[DD_ZOOMS.length - 1]} onClick={() => changeDdZoom(1)}><Plus size={14} /></button>
+        </div>
         <Button className="text-action" title="History" onClick={() => setIsHistoryOpen(true)}>
           <History size={16} />History
         </Button>
@@ -519,10 +532,10 @@ export default function App() {
 
           <main id="app-scroll" className="workspace-content">
             {visitedTabs.has('diff') && (
-              <div hidden={activeTab !== 'diff'} className="tab-panel" data-tab="diff">
+              <div hidden={activeTab !== 'diff'} className="tab-panel dd-panel" style={{ '--dd-zoom': ddZoom } as CSSProperties} data-tab="diff">
                 {differentiatorNav}
                 <div className="page-heading">
-                  <h1>Dashboard</h1>
+                  <h1>Results</h1>
                   <p>
                     {pairs.length
                       ? 'What matches, what changed and what is missing between your two datasets.'
@@ -555,10 +568,10 @@ export default function App() {
                     <h2>Compare two lists in seconds</h2>
                     <div className="empty-actions">
                       <Button className="primary-action" onClick={() => setBulkImportTarget('row1')}>
-                        <ClipboardPaste size={18} />Paste Dataset A
+                        <ClipboardPaste size={18} />Paste into {settingsValue.settings.nameA}
                       </Button>
                       <Button className="secondary-action" onClick={() => setBulkImportTarget('row2')}>
-                        <ClipboardPaste size={18} />Paste Dataset B
+                        <ClipboardPaste size={18} />Paste into {settingsValue.settings.nameB}
                       </Button>
                       <Button className="text-action" onClick={() => switchTab('editor')}>
                         <Table2 size={18} />Type entries manually
@@ -570,12 +583,12 @@ export default function App() {
             )}
 
             {visitedTabs.has('editor') && (
-              <div hidden={activeTab !== 'editor'} className="tab-panel" data-tab="editor">
+              <div hidden={activeTab !== 'editor'} className="tab-panel dd-panel" style={{ '--dd-zoom': ddZoom } as CSSProperties} data-tab="editor">
                 {differentiatorNav}
                 <div className="page-heading heading-with-action">
                   <div>
                     <h1>Data Editor</h1>
-                    <p>Dataset A and Dataset B</p>
+                    <p>Add, edit or remove entries in both datasets.</p>
                   </div>
                   <Button className="primary-action" onClick={() => switchTab('diff')}>
                     <ArrowRightLeft size={17} />View differences
@@ -594,11 +607,11 @@ export default function App() {
             )}
 
             {visitedTabs.has('report') && (
-              <div hidden={activeTab !== 'report'} className="tab-panel" data-tab="report">
+              <div hidden={activeTab !== 'report'} className="tab-panel dd-panel" style={{ '--dd-zoom': ddZoom } as CSSProperties} data-tab="report">
                 {differentiatorNav}
                 <div className="page-heading">
                   <h1>Export</h1>
-                  <p>{pairs.length} comparison entries</p>
+                  <p>Save or print the comparison. A title appears on the file only if you type one.</p>
                 </div>
                 <PrintReportView pairs={pairs} summary={summary} sheetTitle={entryLabel} onChangeSheetTitle={setEntryLabel} />
               </div>

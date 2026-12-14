@@ -1,22 +1,29 @@
 export const SETTINGS_KEY = 'hopia_settings';
 
 export interface AppSettings {
-  /** Hide entries with zero or empty values from "All Entries" on the Dashboard. */
   hideZeroEntries: boolean;
-  /** Show 1234567 as 1,234,567. Decimals are never touched. */
   thousandsSeparator: boolean;
+  nameA: string;
+  nameB: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   hideZeroEntries: false,
   thousandsSeparator: true,
+  nameA: 'Dataset A',
+  nameB: 'Dataset B',
 };
 
-/** Reads stored settings or a backup file; anything missing or invalid falls back to the default. */
+export const MAX_DATASET_NAME = 24;
+
 export function parseSettings(value: unknown): AppSettings {
   const raw = value && typeof value === 'object' ? (value as Partial<Record<keyof AppSettings, unknown>>) : {};
-  const flag = (key: keyof AppSettings) => (typeof raw[key] === 'boolean' ? raw[key] : DEFAULT_SETTINGS[key]) as boolean;
-  return { hideZeroEntries: flag('hideZeroEntries'), thousandsSeparator: flag('thousandsSeparator') };
+  const flag = (key: 'hideZeroEntries' | 'thousandsSeparator') => (typeof raw[key] === 'boolean' ? raw[key] : DEFAULT_SETTINGS[key]) as boolean;
+  const name = (key: 'nameA' | 'nameB') => {
+    const value = typeof raw[key] === 'string' ? (raw[key] as string).trim().slice(0, MAX_DATASET_NAME) : '';
+    return value || DEFAULT_SETTINGS[key];
+  };
+  return { hideZeroEntries: flag('hideZeroEntries'), thousandsSeparator: flag('thousandsSeparator'), nameA: name('nameA'), nameB: name('nameB') };
 }
 
 export function loadSettings(): AppSettings {

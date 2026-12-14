@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
   close: () => ipcRenderer.send('window:close'),
   openExternal: (url) => ipcRenderer.send('app:open-external', url),
+  saveFile: (name, data) => ipcRenderer.invoke('app:save-file', name, data),
   copyText: (text) => ipcRenderer.send('app:copy-text', text),
   onCopyScreen: (cb) => {
     ipcRenderer.on('app:copy-screen', cb);

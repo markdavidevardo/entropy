@@ -1,7 +1,7 @@
 {
-  "name": "hopia",
+  "name": "entropy",
   "private": true,
-  "version": "2.0.2",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000",
@@ -32,11 +32,11 @@
     "vite": "^8.3.0"
   },
   "main": "electron/main.cjs",
-  "description": "Hopia — compare data, keep notes and track registries",
+  "description": "Entropy — compare lists, keep notes and track registries",
   "author": "Mark David Evardo",
   "build": {
     "appId": "com.markdavidevardo.hopia",
-    "productName": "Hopia",
+    "productName": "Entropy",
     "directories": {
       "output": "release"
     },
@@ -53,23 +53,23 @@
         "nsis",
         "portable"
       ],
-      "legalTrademarks": "Hopia"
+      "legalTrademarks": "Entropy"
     },
     "copyright": "Copyright © Mark David Evardo",
     "portable": {
-      "artifactName": "Hopia-Portable.exe"
+      "artifactName": "Entropy-Portable.exe"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Hopia-Setup.exe",
-      "shortcutName": "Hopia",
+      "artifactName": "Entropy-Setup.exe",
+      "shortcutName": "Entropy",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "uninstallDisplayName": "Hopia",
+      "uninstallDisplayName": "Entropy",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
