@@ -953,8 +953,8 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
         </div>
         <div className="reg-group">
           <Button className={`text-action reg-small${findOpen ? ' on' : ''}`} onClick={() => (findOpen ? closeFind() : openFind())} title="Find (Ctrl+F)"><Search size={15} />Find</Button>
-          <Button className="text-action reg-small" disabled={exporting} onClick={() => runExport('csv')} title="Download this sheet for Excel"><FileSpreadsheet size={15} />CSV</Button>
-          <Button className="text-action reg-small" disabled={exporting} onClick={() => runExport('pdf')} title="Download this sheet as a PDF"><FileText size={15} />PDF</Button>
+          <Button className="text-action reg-small" disabled={exporting} onClick={() => runExport('csv')} title="Save this sheet as CSV (opens in Excel)"><FileSpreadsheet size={15} />CSV</Button>
+          <Button className="text-action reg-small" disabled={exporting} onClick={() => runExport('pdf')} title="Save this sheet as a PDF"><FileText size={15} />PDF</Button>
           <Button className="text-action reg-small" onClick={() => printRegistry(sheet)} title="Print this sheet with your default printer"><Printer size={15} />Print</Button>
         </div>
       </div>
@@ -963,7 +963,7 @@ export function RegistryView({ active, data, onChange }: RegistryViewProps) {
         <div className="reg-confirm" role="alertdialog" aria-label="Delete all cells">
           <span>Delete every row, column and colour on “{sheet.name}”? Ctrl+Z brings them back.</span>
           <Button className="secondary-action reg-small" onClick={() => setConfirmReset(false)}>Cancel</Button>
-          <Button className="danger-action reg-small" onClick={resetEverything}>Delete all cells</Button>
+          <Button className="danger-action reg-small" data-enter onClick={resetEverything}>Delete all cells</Button>
         </div>
       )}
 

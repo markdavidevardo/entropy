@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  AlertCircle, AlertTriangle, CheckCircle2, Database, Download, ExternalLink, FileJson, Info,
+  AlertCircle, AlertTriangle, CheckCircle2, Database, Download, ExternalLink, Facebook, FileJson, Github, Info,
   Palette, Settings, Trash2, Upload, X, type LucideIcon,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -43,10 +43,34 @@ const TABS: { key: TabKey; label: string; Icon: LucideIcon }[] = [
 ];
 
 const THEMES = [
-  { value: 'system', label: 'Auto', hint: 'Match Windows' },
+  { value: 'system', label: 'Auto', hint: 'Same as Windows' },
   { value: 'light', label: 'Light', hint: 'Always light' },
   { value: 'dark', label: 'Dark', hint: 'Always dark' },
 ] as const;
+
+function AboutLink({ href, label, name, Icon }: { href: string; label: string; name: string; Icon: LucideIcon }) {
+  return (
+    <div className="about-link-row">
+      <span>{label}</span>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={e => {
+          const openExternal = window.electronAPI?.openExternal;
+          if (openExternal) {
+            e.preventDefault();
+            openExternal(href);
+          }
+        }}
+      >
+        <Icon className="w-4 h-4" />
+        <strong>{name}</strong>
+        <ExternalLink className="w-3.5 h-3.5" />
+      </a>
+    </div>
+  );
+}
 
 function SettingRow({ title, description, children }: { title: string; description: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -148,7 +172,7 @@ export function SettingsModal({
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Settings" className="settings-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div role="dialog" aria-modal="true" aria-label="Settings" className="settings-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -162,7 +186,7 @@ export function SettingsModal({
             </div>
             <div>
               <h3 className="font-bold text-sm tracking-tight text-white">Settings</h3>
-              <p className="text-xs text-slate-300">Appearance, backups and about Entropy</p>
+              <p className="text-xs text-slate-300">Theme, backups and app info</p>
             </div>
           </div>
           <Button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" aria-label="Close settings">
@@ -184,7 +208,7 @@ export function SettingsModal({
             <div>
               <section className="settings-card">
                 <h4>Theme</h4>
-                <p>How Entropy looks, in every tool. Auto follows your Windows light or dark setting.</p>
+                <p>Choose how Entropy looks in every tool. Auto follows your Windows setting.</p>
                 <div className="grid grid-cols-3 gap-2 w-full">
                   {THEMES.map(({ value, label, hint }) => {
                     const selected = currentTheme === value;
@@ -215,7 +239,7 @@ export function SettingsModal({
                 <h4>Compare · Numbers</h4>
                 <SettingRow
                   title="Thousands separator"
-                  description={<>Show values in your comparison with commas, like <strong>{formatNumber(1234567.5)}</strong>. Decimals are never changed.</>}
+                  description={<>Show values like <strong>{formatNumber(1234567.5)}</strong>. Decimals never change.</>}
                 >
                   <Switch label="Thousands separator" checked={settings.thousandsSeparator} onChange={thousandsSeparator => updateSettings({ thousandsSeparator })} />
                 </SettingRow>
@@ -223,7 +247,7 @@ export function SettingsModal({
 
               <section className="settings-card">
                 <h4>Compare · Dataset names</h4>
-                <SettingRow title="Names" description="Rename the two datasets, for example Before and After, or January and February. The new names show everywhere, including exports.">
+                <SettingRow title="Names" description="Rename the two datasets, for example Before and After. The names appear in Results and in every export.">
                   <div className="dataset-name-fields">
                     <NameField label="First dataset" value={settings.nameA} fallback={DEFAULT_SETTINGS.nameA} onCommit={nameA => updateSettings({ nameA })} />
                     <NameField label="Second dataset" value={settings.nameB} fallback={DEFAULT_SETTINGS.nameB} onCommit={nameB => updateSettings({ nameB })} />
@@ -235,7 +259,7 @@ export function SettingsModal({
                 <h4>Compare · Entries</h4>
                 <SettingRow
                   title="Hide zero-value entries"
-                  description="Keep entries with only zero or empty values out of the Results list. Totals, filters and exports still count them."
+                  description="Hide entries whose values are all zero or empty. Totals and exports still count them, and the Zero values filter still shows them."
                 >
                   <Switch label="Hide zero-value entries" checked={settings.hideZeroEntries} onChange={hideZeroEntries => updateSettings({ hideZeroEntries })} />
                 </SettingRow>
@@ -254,15 +278,15 @@ export function SettingsModal({
 
               <section className="settings-card">
                 <h4><Download className="w-4 h-4" />Back up</h4>
-                <p>Save both datasets, marks, manual matches, “not a match” choices, the comparison name, history, notes, registry sheets and settings in one JSON file.</p>
+                <p>Save everything in one JSON file: datasets, marks, matches, history, notes, registry and settings.</p>
                 <Button onClick={exportBackup} className="primary-action">
-                  <FileJson className="w-4 h-4" />Download backup (JSON)
+                  <FileJson className="w-4 h-4" />Download backup
                 </Button>
               </section>
 
               <section className="settings-card">
                 <h4><Upload className="w-4 h-4" />Restore</h4>
-                <p>Load a backup file. It replaces the current workspace and history; you can undo the workspace part afterwards.</p>
+                <p>Replace your current data with a backup file. You can undo the Compare part afterwards.</p>
                 <input ref={fileInput} type="file" accept=".json,application/json" onChange={chooseFile} className="hidden" aria-hidden="true" tabIndex={-1} />
                 {pendingBackup ? (
                   <div className="settings-confirm">
@@ -272,25 +296,25 @@ export function SettingsModal({
                     </p>
                     <div>
                       <Button className="text-action" onClick={() => setPendingBackup(null)}>Cancel</Button>
-                      <Button className="primary-action" onClick={restore}>Restore</Button>
+                      <Button className="primary-action" data-enter onClick={restore}>Restore</Button>
                     </div>
                   </div>
                 ) : (
                   <Button className="secondary-action" onClick={() => fileInput.current?.click()}>
-                    <Upload className="w-4 h-4" />Choose JSON backup file
+                    <Upload className="w-4 h-4" />Choose backup file
                   </Button>
                 )}
               </section>
 
               <section className="settings-card danger">
                 <h4><Trash2 className="w-4 h-4" />Erase all data</h4>
-                <p>Delete both datasets, marks, “not a match” choices, all saved history, your notes, your registry and your settings. This cannot be undone, so download a backup first if you may need it.</p>
+                <p>Delete all data in Entropy: datasets, history, notes, registry and settings. This cannot be undone, so back up first.</p>
                 {confirmClear ? (
                   <div className="settings-confirm">
                     <p><AlertTriangle className="w-4 h-4 inline-block mr-1" />Delete everything? There are {row1.length + row2.length} entries and {historyList.length} history sessions.</p>
                     <div>
                       <Button className="text-action" onClick={() => setConfirmClear(false)}>Cancel</Button>
-                      <Button className="danger-action" onClick={clearAppData}>Yes, delete everything</Button>
+                      <Button className="danger-action" data-enter onClick={clearAppData}>Yes, delete everything</Button>
                     </div>
                   </div>
                 ) : (
@@ -309,32 +333,13 @@ export function SettingsModal({
                 <div>
                   <h4 className="font-extrabold text-slate-900 dark:text-white text-base">Entropy</h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold">Version {__APP_VERSION__}</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Compare data, keep notes and track registries.</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Compare lists, keep notes and track registries.</p>
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="text-slate-500 dark:text-slate-400 text-xs font-medium">Developed by</div>
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="font-bold text-slate-900 dark:text-white text-sm">Mark David Evardo</div>
-                  <a
-                    href="https://www.facebook.com/markdavidevardo"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={e => {
-                      const openExternal = window.electronAPI?.openExternal;
-                      if (openExternal) {
-                        e.preventDefault();
-                        openExternal(e.currentTarget.href);
-                      }
-                    }}
-                    className="px-3.5 py-1.5 bg-primary text-primary-foreground rounded-lg font-semibold flex items-center gap-1.5 transition-all shadow-xs text-xs"
-                    title="Connect on Facebook"
-                  >
-                    <span>Connect on Facebook</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
+              <div className="about-links">
+                <AboutLink href="https://github.com/markdavidevardo/entropy" label="Source code" name="Entropy on GitHub" Icon={Github} />
+                <AboutLink href="https://www.facebook.com/markdavidevardo" label="Developed by" name="Mark David Evardo" Icon={Facebook} />
               </div>
             </div>
           )}

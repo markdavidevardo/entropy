@@ -59,7 +59,7 @@
     font-family: var(--font-sans);
     font-feature-settings: 'tnum' 1;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    text-rendering: auto;
     overflow: hidden; /* only the workspace scrolls; the title bar stays put */
   }
 
@@ -708,3 +708,10 @@ html.theme-fade, html.theme-fade * { transition: background-color 0.4s ease, bor
 .dataset-name-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-muted, #64748b); }
 .dataset-name-field input { padding: 6px 10px; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; }
 .dataset-name-field input:focus { outline: none; border-color: #0a0a0a; }
+
+.about-links { display: flex; flex-direction: column; gap: 8px; }
+.about-link-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.about-link-row > span { font-size: 12px; color: var(--muted-foreground); }
+.about-link-row a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; font-size: 12px; background: var(--primary); color: var(--primary-foreground); }
+.about-link-row a:hover { opacity: 0.88; }
+.about-link-row a strong { font-weight: 600; }

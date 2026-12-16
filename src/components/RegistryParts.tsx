@@ -160,7 +160,7 @@ export function SheetTabs({ sheets, activeId, onSelect, onAdd, onRename, onDelet
                 confirming === sheet.id ? (
                   <span className="reg-sheet-confirm">
                     Delete?
-                    <button type="button" className="danger" onClick={() => onDelete(sheet.id)}>Yes</button>
+                    <button type="button" className="danger" data-enter onClick={() => onDelete(sheet.id)}>Yes</button>
                     <button type="button" onClick={() => setConfirming(null)}>No</button>
                   </span>
                 ) : (
@@ -222,7 +222,7 @@ function ArchiveDialog({ archived, onClose, onRestore, onDelete }: ArchivedSheet
       role="dialog"
       aria-modal="true"
       aria-label="Archived sheets"
-      className="reg-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+      className="reg-dialog-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
       onMouseDown={e => e.target === e.currentTarget && onClose()}
     >
       <div className="reg-archive-dialog bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full overflow-hidden flex flex-col">
@@ -233,7 +233,7 @@ function ArchiveDialog({ archived, onClose, onRestore, onDelete }: ArchivedSheet
             </div>
             <div>
               <h3 className="font-bold text-sm tracking-tight text-white">Archived sheets</h3>
-              <p className="text-xs text-slate-300">Look through sheets you put away, then restore or delete them</p>
+              <p className="text-xs text-slate-300">Preview archived sheets, then restore or delete them</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer" aria-label="Close archived sheets">
@@ -268,7 +268,7 @@ function ArchiveDialog({ archived, onClose, onRestore, onDelete }: ArchivedSheet
                 {confirming ? (
                   <div className="reg-archive-actions">
                     <span>Delete for good?</span>
-                    <button type="button" className="danger" onClick={() => { setConfirming(false); onDelete(selected.id); }}>Delete</button>
+                    <button type="button" className="danger" data-enter onClick={() => { setConfirming(false); onDelete(selected.id); }}>Delete</button>
                     <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
                   </div>
                 ) : (

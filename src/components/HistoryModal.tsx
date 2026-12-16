@@ -157,7 +157,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 <Button
                   onClick={() => setConfirmAction({ type: 'clearAll' })}
                   className="px-2.5 py-1.5 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors font-medium flex items-center gap-1 ml-1"
-                  title="Clear all saved history logs"
+                  title="Clear all history"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Clear All</span>
@@ -289,7 +289,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                       <Button
                         onClick={() => setConfirmAction({ type: 'restore', session })}
                         className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
-                        title="Load this comparison into the workspace"
+                        title="Load this comparison into Compare"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Restore</span>
@@ -297,7 +297,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                       <Button
                         onClick={() => setConfirmAction({ type: 'delete', session })}
                         className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-colors"
-                        title="Delete record from history"
+                        title="Delete this history entry"
                         aria-label="Delete history entry"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -400,6 +400,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 </Button>
                 <Button
                   type="button"
+                  data-enter
                   onClick={handleExecuteConfirmedAction}
                   className={`px-4 py-2 rounded-lg text-xs font-semibold text-white transition-all active:scale-95 shadow-xs ${
                     confirmAction.type === 'restore'

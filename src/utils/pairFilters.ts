@@ -4,6 +4,11 @@ export function isZeroValuePair(pair: MatchedPair): boolean {
   return [pair.row1Record, pair.row2Record].every(record => !record || !record.contribution);
 }
 
+/** Zero entries are hidden in every view except the one that exists to show them. */
+export function isHiddenAsZero(pair: MatchedPair, activeFilter: string, hideZero: boolean): boolean {
+  return hideZero && activeFilter !== 'ZERO' && isZeroValuePair(pair);
+}
+
 export function pairEntryIds(pair: MatchedPair): string[] {
   return [pair.row1Record?.id, pair.row2Record?.id].filter((id): id is string => !!id);
 }

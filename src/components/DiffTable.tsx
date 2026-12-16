@@ -6,7 +6,7 @@ import {
 import { Button } from './ui/Button';
 import { PageControls, PAGE_SIZE } from './PageControls';
 import { DiffStatus, MatchedPair, compareNames, normalizeName, pairDifference } from '../utils/matcher';
-import { isPairMarked, isZeroValuePair } from '../utils/pairFilters';
+import { isHiddenAsZero, isPairMarked, isZeroValuePair } from '../utils/pairFilters';
 import { useDatasetNames, useNumberFormat, useSettings } from '../utils/useSettings';
 import { statusLabel } from '../utils/statusLabels';
 
@@ -167,13 +167,13 @@ const DiffRow = memo(function DiffRow({ pair, number, marked, onEditPair, onDele
               <Link2 className="w-4 h-4 shrink-0" />
             </Button>
           )}
-          <Button onClick={() => onEditPair(pair)} className={iconButtonClass} title="Edit record" aria-label="Edit record">
+          <Button onClick={() => onEditPair(pair)} className={iconButtonClass} title="Edit entry" aria-label="Edit record">
             <Pencil className="w-3.5 h-3.5" />
           </Button>
           <Button
             onClick={() => onDeletePair(pair)}
             className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/50 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-md transition-colors active:scale-95"
-            title="Delete record"
+            title="Delete entry"
             aria-label="Delete record"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -231,7 +231,7 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
         const haystack = `${normalizeName(pair.row1Record?.name ?? '')} ${normalizeName(pair.row2Record?.name ?? '')} ${normalizeName(pair.matchedTokens.join(' '))}`;
         if (!haystack.includes(search)) continue;
       }
-      if (activeFilter === 'ALL' && hideZero && isZeroValuePair(pair)) {
+      if (isHiddenAsZero(pair, activeFilter, hideZero)) {
         hiddenZero++;
         continue;
       }
@@ -304,10 +304,10 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
           <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Filter className="w-3.5 h-3.5" />
             <select value={activeFilter} onChange={e => onFilterChange(e.target.value)} aria-label="Filter entries by status" className={controlClass}>
-              <option value="ALL">All Entries ({counts.shown})</option>
+              <option value="ALL">All entries ({counts.shown})</option>
               <option value="MARKED">Marked ({counts.marked})</option>
               <option value="UNMARKED">No marks ({counts.unmarked})</option>
-              <option value="ZERO">Zero Values ({counts.zero})</option>
+              <option value="ZERO">Zero values ({counts.zero})</option>
               <option value="IDENTICAL">Same</option>
               <option value="VALUES_CHANGED">Changed</option>
               <option value="DATASET_A_ONLY">{statusLabel('DATASET_A_ONLY', names)}</option>
@@ -328,7 +328,7 @@ export function DiffTable({ pairs, markedIds, activeFilter, onFilterChange, onCl
             className="chip-toggle"
             aria-pressed={hideZero}
             onClick={() => updateSettings({ hideZeroEntries: !hideZero })}
-            title="Hide entries with zero or empty values from All Entries"
+            title="Hide entries whose values are all zero or empty"
           >
             <EyeOff size={14} />Hide zero values
           </Button>

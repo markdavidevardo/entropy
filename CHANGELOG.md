@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.1
+### Fixed
+- **Hide zero values now works in every Compare filter,** including Only in A and Only in B. Only the Zero values filter still shows them.
+
+### Changed
+- **Enter confirms dialogs.** Pressing Enter now approves the main button of a dialog or confirmation question (Yes, Confirm, Delete, Restore and similar).
+- **Faster on older PCs:** no blur behind dialogs, lighter text rendering, and faster name matching on big lists.
+- **Aligned wording.** Descriptions in Settings (Theme, Numbers, Dataset names, Hide zero, Backup, Restore, Erase) and across the app now use one consistent style.
+- **About links:** Settings > About now links to the Entropy repository on GitHub and to the developer's Facebook, with icons.
+
 ## 3.0.0
 ### Changed
 - **The app is now called Entropy.** New name in the window, installer, shortcuts, Windows Apps list, backup file names (`Entropy_Backup_*.json`) and the files you build (`Entropy-Setup.exe`, `Entropy-Portable.exe`). Your saved data is kept: Entropy opens the data of Hopia and the older versions.

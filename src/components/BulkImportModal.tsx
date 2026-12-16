@@ -63,7 +63,7 @@ export function BulkImportModal({ isOpen, onClose, targetGroup, onImport }: Bulk
   const groupLabel = targetGroup === 'row1' ? names.a : names.b;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4">
       <div role="dialog" aria-modal="true" aria-label={`Bulk paste into ${groupLabel}`} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl w-full max-w-2xl overflow-hidden">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -177,6 +177,7 @@ export function BulkImportModal({ isOpen, onClose, targetGroup, onImport }: Bulk
             Cancel
           </Button>
           <Button
+            data-enter
             onClick={handleConfirm}
             disabled={parsed.length === 0}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"

@@ -27,6 +27,7 @@ import { DEFAULT_SETTINGS } from './utils/settings';
 import { useNotes } from './utils/useNotes';
 import { useRegistry } from './utils/useRegistry';
 import { defaultRegistry } from './utils/registry';
+import { useEnterKey } from './utils/useEnterKey';
 import { SettingsContext, useSettingsState } from './utils/useSettings';
 import {
   WorkspaceSnapshot,
@@ -102,6 +103,7 @@ function useSeen(flag: boolean) {
 }
 
 export default function App() {
+  useEnterKey();
   const settingsValue = useSettingsState();
   const datasetNames = useRef({ row1: settingsValue.settings.nameA, row2: settingsValue.settings.nameB });
   datasetNames.current = { row1: settingsValue.settings.nameA, row2: settingsValue.settings.nameB };

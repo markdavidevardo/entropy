@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPairMarked, isZeroValuePair, pairEntryIds, pruneMarks, toggleMarks } from './pairFilters.ts';
+import { isHiddenAsZero, isPairMarked, isZeroValuePair, pairEntryIds, pruneMarks, toggleMarks } from './pairFilters.ts';
 import type { DataEntry, MatchedPair } from './matcher.ts';
 
 const entry = (id: string, contribution: number): DataEntry => ({ id, name: id, contribution });
@@ -52,5 +52,22 @@ describe('No marks filter', () => {
     assert.equal(isPairMarked(pair(entry('a', 1)), marked), true);
     assert.equal(isPairMarked(pair(entry('b', 1)), marked), false);
     assert.equal(isPairMarked(pair(entry('b', 1), entry('a', 1)), marked), true);
+  });
+});
+
+describe('hiding zero entries', () => {
+  const zero = pair(entry('z', 0));
+  const real = pair(entry('r', 5));
+
+  it('hides zeros in every view except the zero view', () => {
+    for (const filter of ['ALL', 'DATASET_A_ONLY', 'DATASET_B_ONLY', 'MARKED', 'UNMARKED', 'VALUES_CHANGED']) {
+      assert.equal(isHiddenAsZero(zero, filter, true), true, filter);
+    }
+    assert.equal(isHiddenAsZero(zero, 'ZERO', true), false);
+  });
+
+  it('never hides real values, or anything when the switch is off', () => {
+    assert.equal(isHiddenAsZero(real, 'ALL', true), false);
+    assert.equal(isHiddenAsZero(zero, 'ALL', false), false);
   });
 });

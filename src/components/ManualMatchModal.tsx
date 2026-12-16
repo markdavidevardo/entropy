@@ -3,7 +3,7 @@ import { Link2, Search, X } from 'lucide-react';
 import { Button } from './ui/Button';
 import { DataEntry, MatchedPair, compareNames, normalizeName } from '../utils/matcher';
 import { useEscapeKey } from '../utils/useEscapeKey';
-import { useNumberFormat } from '../utils/useSettings';
+import { useDatasetNames, useNumberFormat } from '../utils/useSettings';
 
 interface ManualMatchModalProps {
   pair: MatchedPair | null;
@@ -14,11 +14,12 @@ interface ManualMatchModalProps {
 
 export function ManualMatchModal({ pair, candidates, onClose, onMatch }: ManualMatchModalProps) {
   const { value: formatValue } = useNumberFormat();
+  const names = useDatasetNames();
   useEscapeKey(onClose, !!pair);
   const [query, setQuery] = useState('');
   const source = pair?.row1Record || pair?.row2Record;
   const fromA = !!pair?.row1Record;
-  const target = fromA ? 'B' : 'A';
+  const targetName = fromA ? names.b : names.a;
 
   const list = useMemo(() => {
     const q = normalizeName(query);
@@ -30,7 +31,7 @@ export function ManualMatchModal({ pair, candidates, onClose, onMatch }: ManualM
   if (!pair || !source) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4">
       <div role="dialog" aria-modal="true" aria-label="Match with another entry" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -47,7 +48,7 @@ export function ManualMatchModal({ pair, candidates, onClose, onMatch }: ManualM
         <div className="p-5 space-y-4 text-xs overflow-hidden flex flex-col">
           <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
-              Entry from Dataset {fromA ? 'A' : 'B'}
+              Entry from {fromA ? names.a : names.b}
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-3">
               <span className="font-semibold text-slate-900 dark:text-slate-100">{source.name}</span>
@@ -56,7 +57,7 @@ export function ManualMatchModal({ pair, candidates, onClose, onMatch }: ManualM
           </div>
 
           <div className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-            Choose the Dataset {target} entry to match it with
+            Choose the {targetName} entry to match it with
           </div>
 
           <div className="relative">
@@ -65,7 +66,7 @@ export function ManualMatchModal({ pair, candidates, onClose, onMatch }: ManualM
               autoFocus
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder={`Search Dataset ${target} entries`}
+              placeholder={`Search ${targetName} entries`}
               className="w-full pl-9 pr-8 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 dark:text-slate-200"
             />
             {query && (
@@ -83,7 +84,7 @@ export function ManualMatchModal({ pair, candidates, onClose, onMatch }: ManualM
             {list.length === 0 ? (
               <p className="p-6 text-center text-slate-400">
                 {candidates.length === 0
-                  ? `There are no unmatched Dataset ${target} entries left.`
+                  ? `There are no unmatched ${targetName} entries left.`
                   : 'No entries match your search.'}
               </p>
             ) : (

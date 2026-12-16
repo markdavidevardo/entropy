@@ -319,7 +319,7 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
             <span>Delete {selected.length} {selected.length === 1 ? 'note' : 'notes'}?</span>
             <div>
               <Button className="text-action" onClick={() => setConfirmDeleteSelected(false)}>Cancel</Button>
-              <Button className="danger-action" onClick={deleteSelected}>Delete</Button>
+              <Button className="danger-action" data-enter onClick={deleteSelected}>Delete</Button>
             </div>
           </div>
         )}
@@ -369,7 +369,7 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
               confirmDelete ? (
                 <>
                   <Button className="text-action" onClick={() => setConfirmDelete(false)}>Cancel</Button>
-                  <Button className="danger-action" onClick={remove}>Delete</Button>
+                  <Button className="danger-action" data-enter onClick={remove}>Delete</Button>
                 </>
               ) : (
                 <Button className="icon-button" onClick={() => setConfirmDelete(true)} title="Delete note" aria-label="Delete note"><Trash2 size={18} /></Button>
@@ -387,7 +387,7 @@ export function NotesView({ active, notes, onSave, onDelete }: NotesViewProps) {
             <div>
               <Button className="text-action" onClick={() => setPendingOpen(null)}>Keep editing</Button>
               <Button className="text-action" onClick={() => show(pendingOpen.id)}>Discard</Button>
-              <Button className="primary-action" onClick={() => save() && show(pendingOpen.id)}>Save and continue</Button>
+              <Button className="primary-action" data-enter onClick={() => save() && show(pendingOpen.id)}>Save and continue</Button>
             </div>
           </div>
         )}

@@ -50,8 +50,21 @@ export interface ReconciliationSummary {
   highMatchCount: number;
 }
 
+const NORMALIZE_CACHE = new Map<string, string>();
+const TOKEN_CACHE = new Map<string, string[]>();
+const CACHE_LIMIT = 50000;
+
 export function normalizeName(str: string): string {
   if (!str) return '';
+  const hit = NORMALIZE_CACHE.get(str);
+  if (hit !== undefined) return hit;
+  const out = normalizeNameUncached(str);
+  if (NORMALIZE_CACHE.size >= CACHE_LIMIT) NORMALIZE_CACHE.clear();
+  NORMALIZE_CACHE.set(str, out);
+  return out;
+}
+
+function normalizeNameUncached(str: string): string {
   return str
     .toLowerCase()
     .normalize('NFD')
@@ -62,6 +75,15 @@ export function normalizeName(str: string): string {
 }
 
 export function extractNameTokens(name: string): string[] {
+  const hit = TOKEN_CACHE.get(name);
+  if (hit) return hit.slice();
+  const out = extractNameTokensUncached(name);
+  if (TOKEN_CACHE.size >= CACHE_LIMIT) TOKEN_CACHE.clear();
+  TOKEN_CACHE.set(name, out);
+  return out.slice();
+}
+
+function extractNameTokensUncached(name: string): string[] {
   const normalized = normalizeName(name);
   if (!normalized) return [];
 
